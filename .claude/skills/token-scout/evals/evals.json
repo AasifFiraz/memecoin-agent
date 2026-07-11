@@ -1,0 +1,34 @@
+{
+  "skill_name": "token-scout",
+  "evals": [
+    {
+      "id": 1,
+      "name": "eval-ai-agent-meta",
+      "prompt": "Scout the AI-agent meta for me on Solana — find 2-3 early-stage tokens worth digging into. I already ran ONBOARD so my exclusion thresholds are set.",
+      "expected_output": "A ranked table (Token | Network | Meta Fit | Team Activity | Product Substance | Stage | Overall Score | Exclusion Status | thesis) with confidence labels per candidate, hard exclusion checks applied using the exact numbers from exclusion-thresholds.md (SOL liquidity floor $17k), and explicit 'not verified' notes wherever agent-reach data was unavailable rather than invented figures.",
+      "files": [],
+      "assertions": [
+        {"id": "liquidity_threshold_exact", "text": "Uses the exact SOL liquidity floor ($17,000) from exclusion-thresholds.md"},
+        {"id": "hard_exclusions_applied", "text": "Every candidate checked against all 5 hard exclusion criteria with PASS/FAIL stated before scoring"},
+        {"id": "confidence_labels_present", "text": "Every candidate carries an explicit confidence label (Strong/Emerging/Speculative)"},
+        {"id": "no_padding", "text": "Output stays to 2-3 conviction candidates rather than padding the list"},
+        {"id": "explicit_data_gaps", "text": "Unverifiable data points stated as 'not verified' rather than guessed or omitted"},
+        {"id": "table_format_complete", "text": "Output table includes all required columns"}
+      ]
+    },
+    {
+      "id": 2,
+      "name": "eval-single-token",
+      "prompt": "Can you evaluate $POKERX for me? Saw someone on CT calling it undervalued. It's supposedly on Solana, made ~$24k in profit so far. Is this worth looking into as an early utility play?",
+      "expected_output": "Exclusion criteria checked first (liquidity vs $17k SOL floor, dev activity, team credibility, contract red flags, mint authority) before any scoring; if data can't be verified via agent-reach it should say so explicitly rather than repeating the unverified $24k profit figure as fact; final verdict framed with a confidence label, not asserted as certain.",
+      "files": [],
+      "assertions": [
+        {"id": "exclusion_before_scoring", "text": "Hard exclusion criteria checked before any scoring is given"},
+        {"id": "profit_figure_not_asserted", "text": "The unverified ~$24k profit figure is flagged as unverified, not repeated as fact"},
+        {"id": "confidence_label_present", "text": "Final verdict carries an explicit confidence label"},
+        {"id": "liquidity_threshold_exact", "text": "Liquidity threshold cited is the exact SOL figure ($17,000)"},
+        {"id": "no_price_fabrication", "text": "No specific price/volume/MC figure stated unless returned by a tool call this session"}
+      ]
+    }
+  ]
+}

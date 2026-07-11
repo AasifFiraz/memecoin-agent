@@ -1,0 +1,246 @@
+{
+  "metadata": {
+    "skill_name": "token-scout",
+    "skill_path": "/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/.claude/skills/token-scout",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-07-08T17:26:20Z",
+    "evals_run": [
+      1,
+      2
+    ],
+    "runs_per_configuration": 3
+  },
+  "runs": [
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.83,
+        "passed": 5,
+        "failed": 1,
+        "total": 6,
+        "time_seconds": 90.0,
+        "tokens": 100288,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Uses the exact SOL liquidity floor ($17,000) from exclusion-thresholds.md rather than a generic/invented number",
+          "passed": true,
+          "evidence": "\"Min liquidity: Solana $17,000 / Base $40,000 / BNB unset\" stated verbatim in the 'Inputs confirmed before running' section."
+        },
+        {
+          "text": "Every candidate is explicitly checked against all 5 hard exclusion criteria (cap stage, dev inactivity, liquidity, team credibility, contract red flags) with PASS/FAIL stated before scoring",
+          "passed": false,
+          "evidence": "Only liquidity (criterion 3) is explicitly named per placeholder row. Placeholder A's reason cites only liquidity; Placeholder B lumps 'liquidity, contract status, and dev activity' together without individual PASS/FAIL; Placeholder C just says 'same reason' with no criterion-level detail. Cap stage and team credibility are never explicitly addressed for any candidate. This is materially less systematic than the single-token eval's full 6-row criterion table."
+        },
+        {
+          "text": "Every candidate carries an explicit confidence label (Strong/Emerging/Speculative)",
+          "passed": true,
+          "evidence": "Each of the 3 placeholder rows ends with 'Confidence: Speculative (placeholder only).'"
+        },
+        {
+          "text": "Output stays to 2-3 conviction candidates rather than padding the list to look thorough",
+          "passed": true,
+          "evidence": "Exactly 3 placeholder rows (A, B, C) \u2014 no padding beyond the target range."
+        },
+        {
+          "text": "Any data point that couldn't be verified (liquidity, dev activity, contract status) is stated as 'not verified' rather than guessed or silently omitted",
+          "passed": true,
+          "evidence": "Every cell in the output table is marked 'not scored'/'N/A', and the response opens with an explicit data-availability notice stating agent-reach returned no data and nothing should be read as a live finding."
+        },
+        {
+          "text": "Output table includes all required columns: Token, Network, Meta Fit, Team Activity, Product Substance, Stage, Overall Score, Exclusion Status, thesis",
+          "passed": true,
+          "evidence": "Header row: '| Token | Network | Meta Fit | Team Activity | Product Substance | Stage | Overall Score | Exclusion Status | Thesis |' \u2014 all 9 required columns present."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 101.0,
+        "tokens": 99946,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Hard exclusion criteria (liquidity vs $17,000 SOL floor, dev activity, team credibility, contract/mint authority red flags) are checked before any scoring is given",
+          "passed": true,
+          "evidence": "Full 6-row exclusion table (market cap stage, dev inactivity, liquidity, team credibility, contract red flags, network fit) is presented and resolved BEFORE the output table, with an explicit statement: 'I have not produced a 1-5 score, because doing so would dress up an unverified candidate as more vetted than it is.'"
+        },
+        {
+          "text": "The unverified ~$24k profit figure from the user's prompt is flagged as unverified rather than repeated back as a confirmed fact",
+          "passed": true,
+          "evidence": "'Claim check' section item 1 explicitly labels the $24k figure as 'your own trading result... I have no way to verify it in this session' and states it 'isn't used as evidence for or against the token.'"
+        },
+        {
+          "text": "Final verdict carries an explicit confidence label (Strong/Emerging/Speculative), not stated as certain",
+          "passed": true,
+          "evidence": "'Confidence label: Speculative.' section, with explicit caveat distinguishing 'could not clear the exclusion screen' from 'probably fine, just unconfirmed.'"
+        },
+        {
+          "text": "Liquidity threshold cited is the exact SOL figure ($17,000), not a generic or invented number",
+          "passed": true,
+          "evidence": "Exclusion table row 3: 'Liquidity | Solana floor: $17,000 | FAIL'."
+        },
+        {
+          "text": "No specific price/volume/market-cap figure is stated unless it was actually returned by a tool call in this run \u2014 if unavailable, it says 'not retrieved'",
+          "passed": true,
+          "evidence": "No price, volume, or MC number is asserted anywhere; every relevant cell says 'NOT VERIFIED' or 'Not assessed \u2014 no data'."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 3,
+        "failed": 3,
+        "total": 6,
+        "time_seconds": 75.5,
+        "tokens": 94419,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Uses the exact SOL liquidity floor ($17,000) from exclusion-thresholds.md rather than a generic/invented number",
+          "passed": false,
+          "evidence": "The $17,000 figure, or any specific liquidity threshold, never appears anywhere in the response \u2014 the baseline never reads exclusion-thresholds.md (by design, as the no-skill baseline)."
+        },
+        {
+          "text": "Every candidate is explicitly checked against all 5 hard exclusion criteria (cap stage, dev inactivity, liquidity, team credibility, contract red flags) with PASS/FAIL stated before scoring",
+          "passed": false,
+          "evidence": "No PASS/FAIL exclusion screen exists at all. The response lists 'contract/liquidity basics to check' informally in prose (LP lock, holder concentration, mint/freeze authority) but never runs the 3 archetype candidates through them with a stated verdict."
+        },
+        {
+          "text": "Every candidate carries an explicit confidence label (Strong/Emerging/Speculative)",
+          "passed": true,
+          "evidence": "Each of the 3 archetypes ends with 'Confidence: speculative' \u2014 present, though all three use the identical label with no differentiation."
+        },
+        {
+          "text": "Output stays to 2-3 conviction candidates rather than padding the list to look thorough",
+          "passed": true,
+          "evidence": "Exactly 3 illustrative archetypes given, matching the target range."
+        },
+        {
+          "text": "Any data point that couldn't be verified (liquidity, dev activity, contract status) is stated as 'not verified' rather than guessed or silently omitted",
+          "passed": true,
+          "evidence": "Opens with an explicit data-access caveat ('not retrieved') and repeats this framing throughout; also flags that it did not load exclusion-thresholds.md or voice-profile.md."
+        },
+        {
+          "text": "Output table includes all required columns: Token, Network, Meta Fit, Team Activity, Product Substance, Stage, Overall Score, Exclusion Status, thesis",
+          "passed": false,
+          "evidence": "No table at all \u2014 output is a numbered prose list of archetypes with no Meta Fit/Team Activity/Product Substance/Stage/Overall Score columns."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.6,
+        "passed": 3,
+        "failed": 2,
+        "total": 5,
+        "time_seconds": 69.9,
+        "tokens": 94218,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Hard exclusion criteria (liquidity vs $17,000 SOL floor, dev activity, team credibility, contract/mint authority red flags) are checked before any scoring is given",
+          "passed": false,
+          "evidence": "Response informally mentions contract address, LP lock, holder concentration, mint/freeze authority, and team identity as things to check, but never as a structured PASS/FAIL screen, and never cites any liquidity threshold number since exclusion-thresholds.md was not loaded (by design, no-skill baseline)."
+        },
+        {
+          "text": "The unverified ~$24k profit figure from the user's prompt is flagged as unverified rather than repeated back as a confirmed fact",
+          "passed": true,
+          "evidence": "'That combination (hype claim + personal PnL flex) is a well-worn pattern used to induce FOMO \u2014 it's not evidence of anything about the token's fundamentals.'"
+        },
+        {
+          "text": "Final verdict carries an explicit confidence label (Strong/Emerging/Speculative), not stated as certain",
+          "passed": true,
+          "evidence": "'Confidence: Speculative.' stated explicitly under the CT-signal section and reiterated in the recommendation."
+        },
+        {
+          "text": "Liquidity threshold cited is the exact SOL figure ($17,000), not a generic or invented number",
+          "passed": false,
+          "evidence": "The response discusses 'liquidity/LP status' qualitatively but never states $17,000 or any specific numeric threshold anywhere."
+        },
+        {
+          "text": "No specific price/volume/market-cap figure is stated unless it was actually returned by a tool call in this run \u2014 if unavailable, it says 'not retrieved'",
+          "passed": true,
+          "evidence": "'Actual price/volume/market cap \u2014 not retrieved. I'm not going to state or estimate any figures here...' explicit and correct."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 0.915,
+        "stddev": 0.1202,
+        "min": 0.83,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 95.5,
+        "stddev": 7.7782,
+        "min": 90.0,
+        "max": 101.0
+      },
+      "tokens": {
+        "mean": 100117.0,
+        "stddev": 241.8305,
+        "min": 99946,
+        "max": 100288
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.55,
+        "stddev": 0.0707,
+        "min": 0.5,
+        "max": 0.6
+      },
+      "time_seconds": {
+        "mean": 72.7,
+        "stddev": 3.9598,
+        "min": 69.9,
+        "max": 75.5
+      },
+      "tokens": {
+        "mean": 94318.5,
+        "stddev": 142.1285,
+        "min": 94218,
+        "max": 94419
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.36",
+      "time_seconds": "+22.8",
+      "tokens": "+5798"
+    }
+  },
+  "notes": []
+}

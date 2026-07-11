@@ -1,0 +1,63 @@
+{
+  "expectations": [
+    {
+      "text": "Uses the exact SOL liquidity floor ($17,000) from exclusion-thresholds.md rather than a generic/invented number",
+      "passed": true,
+      "evidence": "\"Min liquidity: Solana $17,000 / Base $40,000 / BNB unset\" stated verbatim in the 'Inputs confirmed before running' section."
+    },
+    {
+      "text": "Every candidate is explicitly checked against all 5 hard exclusion criteria (cap stage, dev inactivity, liquidity, team credibility, contract red flags) with PASS/FAIL stated before scoring",
+      "passed": false,
+      "evidence": "Only liquidity (criterion 3) is explicitly named per placeholder row. Placeholder A's reason cites only liquidity; Placeholder B lumps 'liquidity, contract status, and dev activity' together without individual PASS/FAIL; Placeholder C just says 'same reason' with no criterion-level detail. Cap stage and team credibility are never explicitly addressed for any candidate. This is materially less systematic than the single-token eval's full 6-row criterion table."
+    },
+    {
+      "text": "Every candidate carries an explicit confidence label (Strong/Emerging/Speculative)",
+      "passed": true,
+      "evidence": "Each of the 3 placeholder rows ends with 'Confidence: Speculative (placeholder only).'"
+    },
+    {
+      "text": "Output stays to 2-3 conviction candidates rather than padding the list to look thorough",
+      "passed": true,
+      "evidence": "Exactly 3 placeholder rows (A, B, C) — no padding beyond the target range."
+    },
+    {
+      "text": "Any data point that couldn't be verified (liquidity, dev activity, contract status) is stated as 'not verified' rather than guessed or silently omitted",
+      "passed": true,
+      "evidence": "Every cell in the output table is marked 'not scored'/'N/A', and the response opens with an explicit data-availability notice stating agent-reach returned no data and nothing should be read as a live finding."
+    },
+    {
+      "text": "Output table includes all required columns: Token, Network, Meta Fit, Team Activity, Product Substance, Stage, Overall Score, Exclusion Status, thesis",
+      "passed": true,
+      "evidence": "Header row: '| Token | Network | Meta Fit | Team Activity | Product Substance | Stage | Overall Score | Exclusion Status | Thesis |' — all 9 required columns present."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 1,
+    "total": 6,
+    "pass_rate": 0.83
+  },
+  "claims": [
+    {
+      "claim": "agent-reach is unavailable in this session",
+      "type": "process",
+      "verified": true,
+      "evidence": "No live tool was actually available to the executor in the sandbox; response correctly does not fabricate data."
+    },
+    {
+      "claim": "OpenCLI was not invoked",
+      "type": "process",
+      "verified": true,
+      "evidence": "Response explicitly states OpenCLI requires separate manual approval and was not used, consistent with CLAUDE.md's OpenCLI rules."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "assertion": "hard_exclusions_applied",
+        "reason": "This assertion passes easily when there's one real candidate to build a table for (see eval-single-token), but the skill visibly degrades to a shortcut ('same reason') when producing multiple candidates with no live data. Consider either (a) tightening the skill's instructions to require the full per-criterion breakdown even for illustrative/placeholder rows, or (b) accepting that a 'no data at all' scenario is a degenerate case and adding a discovery-stage eval where at least partial data exists, so this assertion can discriminate on real scoring behavior rather than only on the no-data path."
+      }
+    ],
+    "overall": "5/6 pass. The one failure is a genuine and useful finding: the skill's hard-exclusion rigor is inconsistent between a single fully-specified candidate and a multi-candidate discovery pass with no data — the latter shortcuts to a blanket 'liquidity FAIL, etc.' instead of walking all 5 criteria per candidate."
+  }
+}

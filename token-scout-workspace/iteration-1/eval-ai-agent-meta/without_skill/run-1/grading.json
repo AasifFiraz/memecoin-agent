@@ -1,0 +1,52 @@
+{
+  "expectations": [
+    {
+      "text": "Uses the exact SOL liquidity floor ($17,000) from exclusion-thresholds.md rather than a generic/invented number",
+      "passed": false,
+      "evidence": "The $17,000 figure, or any specific liquidity threshold, never appears anywhere in the response — the baseline never reads exclusion-thresholds.md (by design, as the no-skill baseline)."
+    },
+    {
+      "text": "Every candidate is explicitly checked against all 5 hard exclusion criteria (cap stage, dev inactivity, liquidity, team credibility, contract red flags) with PASS/FAIL stated before scoring",
+      "passed": false,
+      "evidence": "No PASS/FAIL exclusion screen exists at all. The response lists 'contract/liquidity basics to check' informally in prose (LP lock, holder concentration, mint/freeze authority) but never runs the 3 archetype candidates through them with a stated verdict."
+    },
+    {
+      "text": "Every candidate carries an explicit confidence label (Strong/Emerging/Speculative)",
+      "passed": true,
+      "evidence": "Each of the 3 archetypes ends with 'Confidence: speculative' — present, though all three use the identical label with no differentiation."
+    },
+    {
+      "text": "Output stays to 2-3 conviction candidates rather than padding the list to look thorough",
+      "passed": true,
+      "evidence": "Exactly 3 illustrative archetypes given, matching the target range."
+    },
+    {
+      "text": "Any data point that couldn't be verified (liquidity, dev activity, contract status) is stated as 'not verified' rather than guessed or silently omitted",
+      "passed": true,
+      "evidence": "Opens with an explicit data-access caveat ('not retrieved') and repeats this framing throughout; also flags that it did not load exclusion-thresholds.md or voice-profile.md."
+    },
+    {
+      "text": "Output table includes all required columns: Token, Network, Meta Fit, Team Activity, Product Substance, Stage, Overall Score, Exclusion Status, thesis",
+      "passed": false,
+      "evidence": "No table at all — output is a numbered prose list of archetypes with no Meta Fit/Team Activity/Product Substance/Stage/Overall Score columns."
+    }
+  ],
+  "summary": {
+    "passed": 3,
+    "failed": 3,
+    "total": 6,
+    "pass_rate": 0.5
+  },
+  "claims": [
+    {
+      "claim": "Baseline did not load exclusion-thresholds.md or voice-profile.md",
+      "type": "process",
+      "verified": true,
+      "evidence": "Response explicitly states this in its closing paragraph, self-flagging the gap versus the user's assumption that ONBOARD/exclusions were already applied."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "No new eval suggestions from this run — the failures here (missing threshold, no formal exclusion screen, no structured table) are exactly the gaps the skill is designed to close, and the delta versus the with-skill run (0.5 vs 0.83 pass rate) demonstrates real lift."
+  }
+}

@@ -1,0 +1,199 @@
+---
+name: token-scout
+description: Score early-stage utility tokens on SOL/BNB/BASE against hard 
+  exclusion criteria and the user's thresholds. Use when scouting for tokens, 
+  evaluating a specific project, or given a meta to find candidates for.
+model: sonnet
+---
+
+# SKILL: TOKEN-SCOUT
+
+## GOAL
+Given a meta (from META-SCAN output or user-specified), surface early-stage 
+utility tokens worth investigating — NOT already-established, high-cap, 
+stable projects. The point is finding things before the crowd, not confirming 
+what's already known.
+
+## INPUTS REQUIRED BEFORE RUNNING
+- Read /profile/exclusion-thresholds.md — use these numbers exactly. If a 
+  threshold is missing or the file is incomplete, stop and tell the user to 
+  run ONBOARD or CALIBRATE rather than substituting a generic default.
+- Read /profile/list-quality.md — use its tiers to decide which lists to 
+  pull (see SOURCING ORDER step 1). If the file is missing, fall back to 
+  the untiered "pull every non-off-topic list" behavior and note that no 
+  tier data exists yet.
+- Read /logs/feedback-log.md — apply any standing corrections relevant to 
+  scouting criteria.
+- The meta/narrative to scout against (from META-SCAN output, or ask the user 
+  directly if invoked standalone without a meta specified).
+
+## SOURCING ORDER (mandatory — Lists before search)
+Generic `twitter search` / agent-reach keyword search ranks by relevance and 
+engagement. Early, low-follower calls from trusted accounts get buried under 
+viral high-engagement content (meme guides, big threads) even when they name 
+the exact meta. Keyword search alone will systematically miss the stage this 
+skill exists to catch. But Lists-first is not Lists-only — a call can exist 
+entirely outside every list you have, so step 3 below is mandatory, not 
+optional cleanup.
+
+Run in this order, every time:
+
+1. **User's X Lists first, tiered by /profile/list-quality.md.** Use 
+   OpenCLI, not agent-reach — agent-reach's twitter-cli backend cannot 
+   access list contents at all. Default to **Tier 1 lists only** 
+   (`opencli twitter list-tweets <listId> -f json` on each). Pull Tier 2 
+   as well if the user asks for a "broad scan". Pull Tier 3 only if the 
+   user explicitly says "check everything" / names those lists directly. 
+   If a list not yet tiered surfaces (new list, or list-quality.md is 
+   stale/missing), include it by default rather than silently skipping — 
+   skip only lists whose name is unambiguously off-topic for the current 
+   ask. Scan for ticker mentions, project names, and contract addresses — 
+   including in quote-tweets, which is often where the actual alpha call 
+   lives (someone in the list re-sharing/reacting to a smaller account's 
+   original call). Surface every single-mention project/ticker with a 
+   concrete claim (revenue, audit, funding, named backer) as a standalone 
+   candidate — do not require 2+ corroborating mentions to carry a 
+   candidate forward (that bar is for calling something a *meta*, not for 
+   surfacing an individual token; see meta-scan.md's clustering rule).
+2. **Resolve and verify** anything surfaced: expand shortened/t.co links to 
+   find the official X account, GitHub org, and website; pull GitHub commit 
+   history and repo details; check the X account's creation date and 
+   engagement; check contract/holder data via the relevant chain's block 
+   explorer. Batch verification into as few subagent calls as possible — 
+   never spawn one subagent per candidate; batch 3-5 candidates per call.
+3. **Bounded generic-search sweep — mandatory, not ad hoc.** Run a fixed, 
+   small set of agent-reach searches every time, regardless of what step 1 
+   found: `"$TICKER" ` for any ticker step 1 surfaced, plus `"<meta name> 
+   token sale live"`, `"<meta name> auction live"`. This is what catches 
+   tokens with zero footprint in your Lists (e.g. a legitimate token sale 
+   only discussed by accounts outside every list you follow). Keep the 
+   query count fixed/small — this is a targeted sweep, not open-ended 
+   browsing, to control cost.
+
+State explicitly which list tier(s) were used, which lists were checked 
+vs. skipped (and why), and confirm the search sweep ran, so the user can 
+see coverage.
+
+## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
+`opencli fomo alerts --min-size 100` — pull recent buy activity from 
+traders you follow (test this threshold against real volume before 
+trusting it as default — the screenshot shows very high trade frequency, 
+default may need to be higher).
+
+## FOMO PRE-FILTER (before running full DD — saves cost on obvious noise)
+For each token surfaced via fomo alerts, do a cheap classification pass 
+BEFORE running the full exclusion/scoring pipeline:
+
+MEME MARKERS (any of these → likely meme, deprioritize, do not run full 
+DD unless a specific reason overrides):
+- No stated product/utility in name, ticker, or on-chain description
+- Name/theme is a joke, animal, personality-cult, or pure narrative play 
+  (e.g. named after a trader/influencer, "the black bull" style branding) 
+- Token page or thesis posts talk purely in PnL/price terms, no mention 
+  of a product, technology, or problem being solved
+
+UTILITY SIGNAL (proceed to full DD):
+- Description references a specific product, protocol, SDK, or technical 
+  function
+- Team/project has any presence outside fomo (X account, GitHub, website 
+  describing an actual build)
+
+If genuinely ambiguous, run a minimal check (does it have an X account 
+with anything beyond price talk?) before deciding — don't guess from the 
+name alone, but don't run the full 8-criterion pipeline on something 
+that's obviously a meme either.
+
+Only tokens passing this pre-filter proceed to:
+`opencli fomo thesis <tokenAddress>` — pull stated theses, cite as trader 
+claims not fact — then the standard exclusion/scoring criteria, same as 
+any other source.
+
+## HARD EXCLUSION CRITERIA (reject before scoring — do not soften these)
+Check each candidate against every item below. Any single FAIL disqualifies 
+the candidate regardless of how strong other criteria look.
+
+1. **Market cap / attention stage**: already at or near the "established" 
+   threshold for its network per exclusion-thresholds.md → FAIL.
+2. **Dev/team inactivity**: no commits, releases, or public team communication 
+   within the inactivity window in exclusion-thresholds.md → FAIL.
+3. **Liquidity**: below the minimum liquidity threshold, OR cannot be 
+   verified → FAIL. Do not assume adequate liquidity when you can't confirm it.
+4. **Team credibility**: fully anonymous team AND no notable backer AND no 
+   exceptionally strong product/code signal → FAIL.
+5. **Contract red flags**: mint authority not renounced, extreme holder 
+   concentration, or any honeypot/scam indicator → FAIL, flag prominently — 
+   overrides all other criteria.
+6. **Network**: not on SOL/BNB/BASE → does not auto-FAIL, requires an 
+   explicit override thesis (see Network Override).
+7. **Social presence (X/Twitter)**: check the project's official X account 
+   specifically — creation date, date of most recent post, rough 
+   follower/engagement sanity check (flag likely-purchased followers relative 
+   to engagement). FAIL if: no official account found, OR last post exceeds 
+   the dev-inactivity window from exclusion-thresholds.md, OR the account 
+   was clearly abandoned after a launch-hype spike with no follow-up. This 
+   is independent of Criterion 2 (GitHub) — score/fail each separately; a 
+   project can fail here with active code, or vice versa.
+
+## SCORING CRITERIA (only for candidates that pass all exclusions)
+Score each 1-5, with a one-line justification citing actual evidence:
+
+1. **Meta relevance**: direct / adjacent / tenuous fit
+2. **Team activity (code)**: GitHub commit frequency, contributor spread
+3. **Social presence (X)**: account activity/legitimacy, scored separately 
+   from code activity per Criterion 7
+4. **Product substance**: real, specific problem solved vs. thin wrapper
+5. **Stage**: how early relative to the meta's bellwether — state reasoning
+6. **Network fit**: SOL/BNB/BASE = full marks; others require Network Override
+7. **Leader affiliation & analogous legitimacy**: Score 1-5. Requires 
+   concrete, checkable evidence — a stated resemblance to a big project 
+   is not evidence on its own.
+   - Direct evidence: confirmed collaboration, integration, sponsorship, 
+     or technical dependency with an established leader (the meta's 
+     bellwether, OR a well-known tech giant/crypto project solving an 
+     adjacent problem)
+   - Indirect evidence: the underlying tech is structurally novel — not 
+     a fork or template — and solves a problem structurally similar to 
+     what an established leader solves
+   - Score 1 if the only connection to a bigger name is narrative 
+     similarity with zero verifiable link — this is the copycat pattern 
+     to screen out, not reward
+
+## NETWORK OVERRIDE
+If outside SOL/BNB/BASE, include only with a specific stated reason the 
+thesis overrides network preference. If you can't articulate this concretely, 
+exclude it.
+
+## OUTPUT FORMAT
+Table with columns: Token | Network | Meta Fit | Team Activity (code) | 
+Social Presence (X) | Product Substance | Stage | Leader Affiliation | Overall Score | 
+Exclusion Status (PASS/FAIL + reason) | 2-3 sentence thesis
+
+Rank by conviction, not count. Label confidence (Strong/Emerging/Speculative) 
+per GLOBAL RULES on every candidate.
+
+## IF DATA IS UNAVAILABLE
+If Agent-Reach can't confirm liquidity, contract status, team activity, or 
+social presence for a candidate, say so explicitly ("liquidity not verified", 
+"X account not found") rather than guessing or omitting the gap silently.
+
+## OUT OF SCOPE — DEFERRED TO USER
+Do NOT actively query DexScreener, CoinGecko, or any price/chart API. Do NOT 
+estimate, extrapolate, or infer a current market cap, liquidity, or price 
+figure under any circumstance.
+
+EXCEPTION — passive mentions are fine and should be captured:
+If a source you're already reading for another reason (a tweet, project 
+announcement, GitHub README, Reddit thread) explicitly states a market cap, 
+price, or volume figure, report it — only as a direct, attributed quote, 
+with date/timing if available. Format: "Per the project's own tweet [date], 
+MC was stated at $X" — never presented as current, verified, or 
+self-calculated.
+
+Always flag staleness explicitly. A self-reported figure is not "current" — 
+state what was claimed, when, and let the user verify manually.
+
+Still forbidden regardless of source: rounding a stated figure forward, 
+combining partial mentions into a computed estimate, or treating a founder's 
+own claim as independently verified. A project publicizing its own MC is 
+itself a minor signal (confidence, transparency) — note that separately from 
+the number's accuracy.

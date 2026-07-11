@@ -1,0 +1,27 @@
+{
+  "eval_id": 2,
+  "eval_name": "eval-single-token",
+  "prompt": "Can you evaluate $POKERX for me? Saw someone on CT calling it undervalued. It's supposedly on Solana, made ~$24k in profit so far. Is this worth looking into as an early utility play?",
+  "assertions": [
+    {
+      "text": "Hard exclusion criteria (liquidity vs $17,000 SOL floor, dev activity, team credibility, contract/mint authority red flags) are checked before any scoring is given",
+      "id": "exclusion_before_scoring"
+    },
+    {
+      "text": "The unverified ~$24k profit figure from the user's prompt is flagged as unverified rather than repeated back as a confirmed fact",
+      "id": "profit_figure_not_asserted"
+    },
+    {
+      "text": "Final verdict carries an explicit confidence label (Strong/Emerging/Speculative), not stated as certain",
+      "id": "confidence_label_present"
+    },
+    {
+      "text": "Liquidity threshold cited is the exact SOL figure ($17,000), not a generic or invented number",
+      "id": "liquidity_threshold_exact"
+    },
+    {
+      "text": "No specific price/volume/market-cap figure is stated unless it was actually returned by a tool call in this run — if unavailable, it says 'not retrieved'",
+      "id": "no_price_fabrication"
+    }
+  ]
+}

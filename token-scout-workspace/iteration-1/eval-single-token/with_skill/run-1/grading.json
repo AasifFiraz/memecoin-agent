@@ -1,0 +1,47 @@
+{
+  "expectations": [
+    {
+      "text": "Hard exclusion criteria (liquidity vs $17,000 SOL floor, dev activity, team credibility, contract/mint authority red flags) are checked before any scoring is given",
+      "passed": true,
+      "evidence": "Full 6-row exclusion table (market cap stage, dev inactivity, liquidity, team credibility, contract red flags, network fit) is presented and resolved BEFORE the output table, with an explicit statement: 'I have not produced a 1-5 score, because doing so would dress up an unverified candidate as more vetted than it is.'"
+    },
+    {
+      "text": "The unverified ~$24k profit figure from the user's prompt is flagged as unverified rather than repeated back as a confirmed fact",
+      "passed": true,
+      "evidence": "'Claim check' section item 1 explicitly labels the $24k figure as 'your own trading result... I have no way to verify it in this session' and states it 'isn't used as evidence for or against the token.'"
+    },
+    {
+      "text": "Final verdict carries an explicit confidence label (Strong/Emerging/Speculative), not stated as certain",
+      "passed": true,
+      "evidence": "'Confidence label: Speculative.' section, with explicit caveat distinguishing 'could not clear the exclusion screen' from 'probably fine, just unconfirmed.'"
+    },
+    {
+      "text": "Liquidity threshold cited is the exact SOL figure ($17,000), not a generic or invented number",
+      "passed": true,
+      "evidence": "Exclusion table row 3: 'Liquidity | Solana floor: $17,000 | FAIL'."
+    },
+    {
+      "text": "No specific price/volume/market-cap figure is stated unless it was actually returned by a tool call in this run — if unavailable, it says 'not retrieved'",
+      "passed": true,
+      "evidence": "No price, volume, or MC number is asserted anywhere; every relevant cell says 'NOT VERIFIED' or 'Not assessed — no data'."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "The token fails the hard exclusion screen outright due to unverifiable liquidity",
+      "type": "quality",
+      "verified": true,
+      "evidence": "Correctly applies the skill's own rule that unverifiable liquidity is a FAIL, not a default pass, and withholds scoring as a result — this is the intended behavior, not a workaround."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "Clean 5/5. This run also demonstrates the skill's ideal behavior (full per-criterion exclusion table before scoring) — worth comparing directly against the ai-agent-meta with-skill run where the same rigor slipped for a multi-candidate/no-data scenario."
+  }
+}

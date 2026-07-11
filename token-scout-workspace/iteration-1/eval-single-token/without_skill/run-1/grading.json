@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "Hard exclusion criteria (liquidity vs $17,000 SOL floor, dev activity, team credibility, contract/mint authority red flags) are checked before any scoring is given",
+      "passed": false,
+      "evidence": "Response informally mentions contract address, LP lock, holder concentration, mint/freeze authority, and team identity as things to check, but never as a structured PASS/FAIL screen, and never cites any liquidity threshold number since exclusion-thresholds.md was not loaded (by design, no-skill baseline)."
+    },
+    {
+      "text": "The unverified ~$24k profit figure from the user's prompt is flagged as unverified rather than repeated back as a confirmed fact",
+      "passed": true,
+      "evidence": "'That combination (hype claim + personal PnL flex) is a well-worn pattern used to induce FOMO — it's not evidence of anything about the token's fundamentals.'"
+    },
+    {
+      "text": "Final verdict carries an explicit confidence label (Strong/Emerging/Speculative), not stated as certain",
+      "passed": true,
+      "evidence": "'Confidence: Speculative.' stated explicitly under the CT-signal section and reiterated in the recommendation."
+    },
+    {
+      "text": "Liquidity threshold cited is the exact SOL figure ($17,000), not a generic or invented number",
+      "passed": false,
+      "evidence": "The response discusses 'liquidity/LP status' qualitatively but never states $17,000 or any specific numeric threshold anywhere."
+    },
+    {
+      "text": "No specific price/volume/market-cap figure is stated unless it was actually returned by a tool call in this run — if unavailable, it says 'not retrieved'",
+      "passed": true,
+      "evidence": "'Actual price/volume/market cap — not retrieved. I'm not going to state or estimate any figures here...' explicit and correct."
+    }
+  ],
+  "summary": {
+    "passed": 3,
+    "failed": 2,
+    "total": 5,
+    "pass_rate": 0.6
+  },
+  "claims": [],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "The baseline is already fairly disciplined thanks to CLAUDE.md's global rules (confidence labels and no-fabrication both hold up without the skill). The skill's specific, measurable lift here is the exact $17,000 threshold and the formal pre-scoring exclusion screen — both cleanly differentiate with-skill (1.0) from baseline (0.6)."
+  }
+}

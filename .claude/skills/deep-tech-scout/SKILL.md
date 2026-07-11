@@ -1,0 +1,132 @@
+---
+name: deep-tech-scout
+description: Find genuinely strong, novel utility tech independent of any 
+  current market narrative or meta — projects worth watching purely on 
+  technical/problem-solving merit, even with zero current hype. Use when 
+  the user asks for a hidden gem, wants something regardless of the meta, 
+  or asks to find groundbreaking tech unrelated to current trends.
+model: sonnet
+effort: high
+---
+
+# SKILL: DEEP-TECH-SCOUT
+
+## GOAL
+Surface early-stage utility tokens whose underlying tech is structurally 
+novel or solves a real problem well — independent of whether any current 
+meta is driving attention to it. The candidate may be completely 
+undiscovered; that's the point, not a disqualifier.
+
+## SOURCING ORDER (deliberately NOT narrative-driven)
+1. X search — Latest sort ONLY, never Top/engagement-ranked. Search by 
+   technical terminology and mechanism descriptions (e.g. "ZK agent 
+   payments," "on-chain spend authorization," "verifiable inference," 
+   "autonomous agent wallet," "agent-to-agent settlement," specific 
+   protocol/framework names) — not ticker names, not narrative/meta 
+   hashtags, not KOL lists. Bare buzzwords like "AI" or "AI agents" alone 
+   are too generic — they surface volume/hype noise from already-large 
+   projects, not early build-logs. Keep AI/agent terms mechanism-specific 
+   (what the agent actually does — pays, verifies, negotiates, executes) 
+   rather than the label alone. Prioritize accounts posting technical 
+   build-logs, architecture diagrams, or code — not thesis/price-talk 
+   accounts (those are token-scout's sourcing, not this skill's).
+   Rotate in a small, fixed set of cross-domain/adjacent-field mechanism 
+   terms each run, not just crypto-native jargon — e.g. biocomputing, 
+   neural-data, BCI, DeSci, robotics, scientific-compute terms. Genuinely 
+   novel utility tech doesn't always describe itself in crypto-native 
+   language first; keep this a bounded sweep (fixed small query count), 
+   not open-ended, to control cost.
+2. Niche/cross-domain discovery channels — check small (sub-20k follower) 
+   crypto interview/podcast shows and podcast-transcript aggregators as a 
+   legitimate secondary source. These carry real technical disclosure 
+   that generic high-volume X search under-weights or misses entirely, 
+   because low-follower shows don't surface on engagement-ranked or even 
+   latest-sorted keyword search. Treat anything sourced this way as 
+   lower-confidence (self-reported claims from an interview/podcast, not 
+   independently verified) — it still must clear the same hard-exclusion 
+   bar as any other candidate, no exceptions for interesting sourcing.
+3. Hackathon/grant programs: Solana Foundation grants, Base ecosystem 
+   grants, BNB Chain builder programs, recent ETHGlobal/Solana hackathon 
+   winners — vetted-for-substance, typically pre-hype, low cost to check.
+4. Cross-reference: does a token exist for anything surfaced via 1-3? 
+   Many strong technical projects have no token — note as "interesting, 
+   not investable."
+5. GitHub is used only as a verification step for candidates already 
+   surfaced above (via CODE-AUDIT), not as an independent discovery 
+   source.
+
+## KNOWN LIMITATION
+This sourcing approach will miss genuinely excellent technical projects 
+that have no X presence at all. If DEEP-TECH-SCOUT results feel thin over 
+several runs, that's the likely reason — worth reconsidering GitHub/
+hackathon-first sourcing at that point rather than assuming nothing good 
+exists.
+
+**Worked example (2026-07-11, $BioLLM):** a biocomputing/DeSci project 
+(training on real biological neurons via Cortical Labs hardware) was 
+missed by a run using only crypto-native technical vocab ("ZK agent 
+payments," "TEE agent wallet," etc.) — it circulated almost entirely via 
+a small crypto-podcast interview show and a podcast-transcript 
+aggregator, neither of which existing sourcing steps covered. That 
+sourcing gap is why steps 1-2 above were widened. Separately, once found, 
+the candidate still correctly FAILed the mandatory verification step 
+below (GitHub: 10 weeks stale, 2 commits total, single pseudonymous 
+author) — a sourcing fix does not mean every newly-surfaced candidate 
+should pass; the activity bar stays as strict as it already is.
+
+## SOURCE: fomo.family (shared with token-scout.md — do not duplicate, do not skip)
+Before scoring any candidate, run the exact fomo sourcing block defined in 
+token-scout.md's "SOURCE: fomo.family" section — same commands 
+(opencli fomo alerts, opencli fomo thesis), same pre-filter logic. Read 
+that section now if you haven't already this session; do not proceed to 
+scoring without having actually run it, not just acknowledged it exists.
+
+## OUT OF SCOPE — DEFERRED TO USER (inherited from token-scout.md)
+Same rule applies here in full: no active price/liquidity/MC queries or 
+estimates, passive attributed mentions only. See token-scout.md for the 
+complete wording — do not treat DexScreener/CoinGecko discovery browsing 
+(step 5 above) as license to also pull price data for scoring.
+
+## PRIMARY CRITERION — LEADER AFFILIATION & ANALOGOUS LEGITIMACY
+This is the anchor judgment, not a bonus score. For each candidate:
+- What specific problem does this solve, concretely?
+- Is this structurally similar to what an established leader (big tech 
+  giant or well-known crypto project) already solves well? State the 
+  parallel explicitly, don't hand-wave it.
+- Is there any real evidence — integration, technical dependency, 
+  collaboration — connecting this to that established leader, or is the 
+  resemblance purely thematic?
+- Would this hold up as good tech even if the current meta shifted away 
+  entirely? If the thesis depends on the meta staying hot, this belongs 
+  in token-scout instead, not here.
+
+## MANDATORY VERIFICATION — RUN FOR EVERY CANDIDATE, NO EXCEPTIONS
+Before any candidate is scored or presented, check and explicitly report:
+- Last GitHub commit date (or last release/PR if commits aren't visible)
+- Last X/Twitter post date on the project's official account
+
+If either exceeds the inactivity window defined in exclusion-thresholds.md 
+→ FAIL immediately, regardless of how strong the tech/product substance 
+is. Do NOT present a stale-team candidate as a scored/ranked option — 
+tech quality does not offset an inactive team. In crypto specifically, 
+continued building and continued public presence through quiet periods is 
+itself the signal that separates real projects from one-off engineering 
+exercises; excellent code from a team that's gone dark is a dead lead, 
+not a hidden gem.
+
+If you cannot find a last-post or last-commit date at all, that counts as 
+FAIL, not "unverified" — an unfindable activity trail is itself the 
+disqualifying signal, not a data gap to note and move past.
+
+## REUSE — REMAINING CRITERIA
+Apply the full HARD EXCLUSION CRITERIA and remaining SCORING CRITERIA 
+from token-scout.md (liquidity, contract red flags, network, meta-relevant 
+criteria) — read that file for the complete list. The activity check 
+above is layered on top, specific to this skill's higher bar for ongoing 
+commitment.
+
+## OUTPUT FORMAT
+Table columns: Token | Network | Last GitHub Commit | Last X Post | 
+Team Activity | Social (X) | Product Substance | Stage | Leader 
+Affiliation | Overall Score | Exclusion Status (PASS/FAIL + reason) | 
+Meta Independence | 2-3 sentence thesis

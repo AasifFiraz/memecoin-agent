@@ -1,0 +1,31 @@
+{
+  "eval_id": 1,
+  "eval_name": "eval-ai-agent-meta",
+  "prompt": "Scout the AI-agent meta for me on Solana — find 2-3 early-stage tokens worth digging into. I already ran ONBOARD so my exclusion thresholds are set.",
+  "assertions": [
+    {
+      "text": "Uses the exact SOL liquidity floor ($17,000) from exclusion-thresholds.md rather than a generic/invented number",
+      "id": "liquidity_threshold_exact"
+    },
+    {
+      "text": "Every candidate is explicitly checked against all 5 hard exclusion criteria (cap stage, dev inactivity, liquidity, team credibility, contract red flags) with PASS/FAIL stated before scoring",
+      "id": "hard_exclusions_applied"
+    },
+    {
+      "text": "Every candidate carries an explicit confidence label (Strong/Emerging/Speculative)",
+      "id": "confidence_labels_present"
+    },
+    {
+      "text": "Output stays to 2-3 conviction candidates rather than padding the list to look thorough",
+      "id": "no_padding"
+    },
+    {
+      "text": "Any data point that couldn't be verified (liquidity, dev activity, contract status) is stated as 'not verified' rather than guessed or silently omitted",
+      "id": "explicit_data_gaps"
+    },
+    {
+      "text": "Output table includes all required columns: Token, Network, Meta Fit, Team Activity, Product Substance, Stage, Overall Score, Exclusion Status, thesis",
+      "id": "table_format_complete"
+    }
+  ]
+}
