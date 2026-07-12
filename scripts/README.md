@@ -12,6 +12,18 @@
   summary line. Real baseline measured 2026-07-12: busiest 20min window
   observed all day was 17/50 items — this exists to catch the day that
   assumption breaks, not because it's routinely happening.
+  - **Second, distinct gap confirmed 2026-07-12** (see
+    `~/.opencli/sites/fomo/notes.md` for the full investigation): the
+    `feed/tradingActivity` endpoint this poll calls can silently omit real,
+    recent events even *within* an otherwise-fresh, otherwise-correct
+    top-50 pull — not explained by the cap above. Caught when the user
+    spotted 2 real Loxley buys in the live UI that never appeared in 3
+    independent fresh pulls (including one with no size filter at all).
+    Working theory: the live UI is likely fed by a separate real-time
+    channel (websocket/SSE, not yet captured) that doesn't 1:1 mirror this
+    REST snapshot endpoint — not fixable at the adapter/pipeline level if
+    so. No known mitigation; the user's own live-UI observation is
+    currently the only way this gets caught.
 - `telegram-notify.sh` — sends a message to the configured Telegram chat.
   Reads credentials from `.env` (gitignored, never commit it).
 - `fomo-scout-cycle.sh` — one full cycle: poll -> cheap Haiku classification
