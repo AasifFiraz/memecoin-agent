@@ -96,14 +96,18 @@ directly, not assumed):**
   don't assume it scales arbitrarily). This is a "most-recent-N" cap, not 
   a time window — state plainly that it cannot reach further back in time 
   than that cap regardless of how much history the user asks for.
-- **`opencli fomo alerts`** — hard-capped at `--limit 50` by the tool 
-  itself (`limit must be <= 50`), and the underlying API 
-  (`feed/tradingActivity`) only documents `limit`/`threshold` params — no 
-  offset/cursor confirmed. Treat this as a hard ceiling. Do not claim 
-  deeper reach is possible here unless a pagination parameter has been 
-  separately confirmed via live adapter recon (a distinct, higher-risk 
-  task — see note below) and wired into the adapter; the skill itself 
-  cannot manufacture pagination that doesn't exist.
+- **`opencli fomo alerts`** — hard-capped at `--limit 50` per call, and a 
+  real `lastId` cursor param was confirmed to exist (2026-07-12 recon) but 
+  could not be triggered programmatically (scroll and hover+scroll both 
+  failed against a live authenticated tab — see 
+  `~/.opencli/sites/fomo/notes.md`). Depth here comes from **temporal 
+  polling, not pagination**: `scripts/fomo-alerts-poll.sh` calls the 
+  adapter repeatedly, deduping into `logs/fomo-alerts-history.jsonl`. 
+  Space calls **10s+ apart** — back-to-back invocations fail with a 
+  network-capture timeout (confirmed). This only accumulates depth over 
+  real elapsed time (the feed always returns its current most-recent 50, 
+  never older); it cannot retroactively fetch history that predates when 
+  polling started.
 
 **Cost control (mandatory, not optional):**
 - Never dump raw JSON/YAML pulls directly into the conversation. Redirect 
@@ -118,16 +122,15 @@ directly, not assumed):**
   session) — serialize them to avoid rate-limit/bot-detection risk on the 
   underlying site.
 
-**Note on fomo's hard ceiling specifically:** going beyond it would 
-require discovering the feed's real pagination parameter by recording 
-live network traffic while scrolling the Alerts feed in the user's actual 
-logged-in browser tab (the same recon method used to originally build 
-this adapter), then wiring it into `alerts.js`. That is a live-session 
-adapter-code change, not a skill-doc change — requires explicit user 
-go-ahead before driving their real browser session, and a re-run of the 
-click/selector safety audit on the modified adapter per CLAUDE.md's FOMO 
-ADAPTER guardrail. Do not attempt it as part of a routine deep-history 
-scan.
+**Note on fomo's pagination (resolved 2026-07-12):** a real `lastId` 
+cursor param was confirmed via live network recon, but no programmatic 
+trigger was found (scroll and hover+scroll both failed) — see 
+`~/.opencli/sites/fomo/notes.md` for the full investigation. 
+`alerts.js` was deliberately NOT modified — wiring in a cursor arg with 
+no working trigger would just hang or silently no-op. Depth is achieved 
+instead via `scripts/fomo-alerts-poll.sh` (temporal polling + dedupe, see 
+bullet above), which needs no adapter change and no live-session 
+involvement to run.
 
 ## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
 `opencli fomo alerts --min-size 100` — pull recent buy activity from 
