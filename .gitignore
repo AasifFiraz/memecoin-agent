@@ -6,3 +6,4 @@
 logs/fomo-scout-errors.log
 logs/fomo-scout-cycle.stdout.log
 logs/fomo-scout-cycle.stderr.log
+logs/.fomo-scout-cycle.lock/
