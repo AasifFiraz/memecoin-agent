@@ -58,6 +58,26 @@
     browser-automation testing against the same tab/extension). Stale locks
     (crashed run that never cleaned up) are detected via checking if the
     PID that created the lock is still alive, and cleared automatically.
+  - Parallel full-DD (2026-07-12): the expensive part (full-DD `claude -p`
+    Sonnet calls, each a genuine research call — real cycles saw 8-13min
+    between consecutive candidates when run one at a time) now runs in the
+    background, batched at `DD_CONCURRENCY` (default 3, env-overridable) at
+    a time. Doesn't change total API spend — only wall-clock time. Dedup +
+    the cheap Haiku prefilter still run serially first (fast, cache-guarded,
+    not the bottleneck); only the qualifying candidates get fanned out.
+    All shared-file writes (ledger, `scouting-history.md`, Telegram) happen
+    afterward in a strictly serial pass reading each job's temp output file
+    in original order — no concurrent writers, ever, so no interleaving/
+    corruption risk despite the parallel execution. A per-job portable
+    bash-only timeout (600s; no `timeout`/`gtimeout` binary on this box,
+    same gap already worked around for `shuf`/`flock` elsewhere in this
+    pipeline) stops one hung call from stalling the whole batch. Tested with
+    a synthetic 5-6 candidate batch (stubbed `claude`/`opencli`/Telegram, no
+    real API cost) confirming: real concurrent execution (verified via
+    completion-order matching staggered sleep durations, not launch order),
+    correct 1:1 result-to-ticker mapping under concurrency, zero corrupted/
+    interleaved output lines, and clean failure isolation (one failing
+    candidate doesn't affect the others or crash the cycle).
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
 - `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00
