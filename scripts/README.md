@@ -17,6 +17,12 @@
   (confirmed scam/copycat/meme-only) stay suppressed. Every evaluated
   candidate (PASS or FAIL, either severity) is logged to
   `logs/fomo-candidates.jsonl`, which gates re-evaluation of the same token.
+  Also prunes `logs/fomo-alerts-history.jsonl` each cycle to a
+  `RETENTION_DAYS`-day window (default 30) — this file is pure raw-poll
+  accumulation with no reason to grow forever (its only job is supplying
+  "what's new" to the pre-filter; an entry's text never changes once
+  captured). `logs/fomo-candidates.jsonl` (dedup state) and
+  `logs/scouting-history.md` (permanent record) are never pruned.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
 

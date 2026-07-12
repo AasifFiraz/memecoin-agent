@@ -23,6 +23,7 @@ CANDIDATES_LEDGER="logs/fomo-candidates.jsonl"
 SCOUTING_HISTORY="logs/scouting-history.md"
 ERROR_LOG="logs/fomo-scout-errors.log"
 MAX_DD_PER_CYCLE="${MAX_DD_PER_CYCLE:-5}"
+RETENTION_DAYS="${RETENTION_DAYS:-30}"
 
 touch "$CANDIDATES_LEDGER" "$ERROR_LOG"
 
@@ -30,6 +31,26 @@ echo "[$(date -u +%FT%TZ)] Cycle start" >> "$ERROR_LOG"
 
 # 1. Collect (Phase 1 — unchanged, standalone script)
 ./scripts/fomo-alerts-poll.sh
+
+# 1b. Prune fomo-alerts-history.jsonl only — not the candidates ledger (dedup
+#     state must persist indefinitely, pruning it would cause re-evaluation
+#     and waste real claude -p cost) and not scouting-history.md (permanent
+#     curated record). The alerts log's only job is supplying "what's new
+#     since last check" to the pre-filter below; an entry's text never
+#     changes, so once it's past the retention window it's pure bloat, not
+#     lost signal. macOS `date -v` syntax (this pipeline is macOS-only, per
+#     launchd usage — no GNU-date fallback needed).
+if [ -s "$ALERTS_LOG" ]; then
+  cutoff=$(date -u -v-"${RETENTION_DAYS}"d +%Y-%m-%dT%H:%M:%SZ)
+  before=$(wc -l < "$ALERTS_LOG" | tr -d ' ')
+  tmp_alerts="${ALERTS_LOG}.tmp"
+  jq -c --arg cutoff "$cutoff" 'select(.createdAt >= $cutoff)' "$ALERTS_LOG" > "$tmp_alerts" && mv "$tmp_alerts" "$ALERTS_LOG"
+  after=$(wc -l < "$ALERTS_LOG" | tr -d ' ')
+  pruned=$((before - after))
+  if [ "$pruned" -gt 0 ]; then
+    echo "[$(date -u +%FT%TZ)] Pruned ${pruned} entries older than ${RETENTION_DAYS}d from ${ALERTS_LOG}" >> "$ERROR_LOG"
+  fi
+fi
 
 # 2. Cheap pre-filter (no LLM cost) — token-scout's FOMO PRE-FILTER heuristic,
 #    approximated via keyword matching since this runs in plain bash, not an
