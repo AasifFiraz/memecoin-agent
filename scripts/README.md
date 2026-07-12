@@ -41,6 +41,10 @@ running on its own:
 ## Manual activation steps (once you're ready)
 
 ```bash
+# 0. .env (Telegram credentials) is gitignored and never pulled by git —
+#    copy it manually to wherever the plist's WorkingDirectory points if
+#    it's a different checkout than where you set it up.
+
 # 1. Copy the plist into LaunchAgents
 cp scripts/fomo-scout-cycle.plist ~/Library/LaunchAgents/com.memecoin-agent.fomo-scout-cycle.plist
 
@@ -53,6 +57,17 @@ launchctl start com.memecoin-agent.fomo-scout-cycle
 # Check logs
 tail -f logs/fomo-scout-cycle.stdout.log logs/fomo-scout-cycle.stderr.log logs/fomo-scout-errors.log
 ```
+
+### macOS Full Disk Access (confirmed required, 2026-07-12)
+If the repo lives under `~/Documents` (or another TCC-protected folder),
+launchd-spawned processes get `Operation not permitted` even though the
+exact same script runs fine from Terminal — Terminal.app's own Full Disk
+Access grant doesn't extend to processes launchd spawns directly. Fix:
+**System Settings -> Privacy & Security -> Full Disk Access -> add `/bin/zsh`**
+(the picker only shows `.app` bundles by default — use Cmd+Shift+G to type
+the path directly). Note this grants FDA to `zsh` itself, not just this
+script — TCC grants are per-binary, not per-script, and there's no
+narrower option short of wrapping the job in a signed `.app` bundle.
 
 ## Stopping it
 
