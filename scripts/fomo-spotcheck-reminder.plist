@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd job for the weekly automated-results spot-check reminder. NOT
+  active until installed and loaded — see scripts/README.md. Runs Sundays
+  at 10:00 local time (adjust Hour/Minute/Weekday below if a different
+  slot is preferred — Weekday 0 = Sunday in launchd's StartCalendarInterval).
+
+  Much lower stakes than fomo-scout-cycle.plist — no claude -p invocation,
+  just reads scouting-history.md and sends one Telegram message — but reuses
+  the same PATH/FDA setup for consistency and since it's still a recurring
+  background job touching Telegram.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.memecoin-agent.fomo-spotcheck-reminder</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-l</string>
+        <string>-c</string>
+        <string>cd /Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent &amp;&amp; ./scripts/fomo-spotcheck-reminder.sh</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/aasifnawaz/.local/bin:/Users/aasifnawaz/.nvm/versions/node/v24.8.0/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key>
+        <integer>0</integer>
+        <key>Hour</key>
+        <integer>10</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/logs/fomo-spotcheck-reminder.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/logs/fomo-spotcheck-reminder.stderr.log</string>
+</dict>
+</plist>

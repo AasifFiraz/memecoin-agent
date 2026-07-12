@@ -40,6 +40,17 @@
     (permanent record) are never pruned.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
+- `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00
+  local time) to manually re-verify one automated result against a live
+  token-scout/deep-tech-scout pass. Picks a real, specific ticker from the
+  last 7 days of `logs/scouting-history.md` (not a generic nag) and sends
+  it via Telegram. Exists because automated single-shot `claude -p` runs
+  lack the pushback loop and cross-candidate pattern accumulation a live
+  manual session has (see `logs/feedback-log.md` 2026-07-12) — this is the
+  actual audit mechanism for that gap, not a substitute for one. Much lower
+  stakes than the main cycle (no `claude -p` call, just reads a file and
+  sends one message) but still a real recurring background job, same
+  activation steps apply. **Not active by default.**
 
 ## Before activating recurring background runs
 
