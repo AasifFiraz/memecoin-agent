@@ -132,6 +132,36 @@ instead via `scripts/fomo-alerts-poll.sh` (temporal polling + dedupe, see
 bullet above), which needs no adapter change and no live-session 
 involvement to run.
 
+**Automated end-to-end pipeline (2026-07-12):** `scripts/fomo-scout-cycle.sh` 
+wraps polling with gated evaluation and delivery, intended to run every 
+20min via `scripts/fomo-scout-cycle.plist` (launchd, **not active by 
+default** — see `scripts/README.md` for what has to be explicitly turned 
+on first). Flow per cycle:
+1. Poll (as above).
+2. Cheap keyword pre-filter on thesis-type entries only (no LLM cost) — a 
+   bash/jq approximation of the FOMO PRE-FILTER above, cruder than a real 
+   judgment call.
+3. Anything passing, not already in `logs/fomo-candidates.jsonl` (the 
+   dedup ledger — every evaluated candidate lands here, PASS or FAIL), 
+   gets a full `claude -p` sub-invocation running this skill's EXTERNAL 
+   CANDIDATE MODE, capped at `MAX_DD_PER_CYCLE` (default 5) per cycle as a 
+   burst safety valve — not a scheduling delay; anything clearing the 
+   cheap filter is evaluated the same cycle it's found, not deferred.
+4. On FAIL, the sub-invocation classifies severity — **hard** (confirmed 
+   scam/copycat/meme-only) stays suppressed (ledger only), **soft** 
+   (unverifiable/inconclusive but real product signal — e.g. anon team 
+   with real substance, unconfirmable contract, too-new account) surfaces 
+   the same as PASS. This is a direct standing correction (see 
+   `logs/feedback-log.md`, 2026-07-12): the user has a real track record 
+   of profitable investments in candidates that FAILed exclusion criteria 
+   on exactly this kind of data-gap grounds ($AssetH, $HOODETF) — a hard 
+   exclusion FAIL is not automatically a "don't show the user" signal.
+5. PASS and soft-FAIL candidates both get a full entry appended to 
+   `logs/scouting-history.md` (same format as manual entries) and a 
+   Telegram alert via `scripts/telegram-notify.sh` — soft-FAILs are 
+   clearly labeled as failed-but-needs-your-own-DD, never presented as a 
+   clean pass. Hard-FAILs never reach either.
+
 ## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
 `opencli fomo alerts --min-size 100` — pull recent buy activity from 
 traders you follow (test this threshold against real volume before 
