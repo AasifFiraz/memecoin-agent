@@ -5,11 +5,17 @@
   installed and loaded — see scripts/README.md for the manual activation
   steps. Runs every 20 minutes.
 
-  Uses a login shell (`zsh -l`) so PATH includes nvm/opencli/claude the same
-  way it does in an interactive terminal — launchd's default environment is
-  minimal and won't find these tools otherwise (confirmed this machine:
-  claude at ~/.local/bin, opencli at ~/.nvm/versions/node/v24.8.0/bin, both
-  outside launchd's default PATH).
+  PATH is set explicitly below rather than relying on `zsh -l` to source it
+  from shell rc files — confirmed on this machine 2026-07-12 that `-l`
+  (login shell) sources .zprofile but NOT .zshrc, and ~/.local/bin (where
+  `claude` lives) is only added to PATH in .zshrc, which only interactive
+  shells source. `-l -i` (login+interactive) was considered but explicit
+  PATH is more robust — avoids depending on rc-file sourcing behavior under
+  launchd's non-tty context at all. Also confirmed 2026-07-12: launchd-spawned
+  processes need Full Disk Access granted to /bin/zsh (System Settings ->
+  Privacy & Security -> Full Disk Access) since this repo lives under
+  ~/Documents, which macOS's TCC protects — Terminal.app's grant doesn't
+  extend to processes launchd spawns directly.
 
   Points at the permanent repo path, not the git worktree this was built in
   — worktrees are ephemeral and get cleaned up after the PR merges.
@@ -25,6 +31,11 @@
         <string>-c</string>
         <string>cd /Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent &amp;&amp; ./scripts/fomo-scout-cycle.sh</string>
     </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/aasifnawaz/.local/bin:/Users/aasifnawaz/.nvm/versions/node/v24.8.0/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
     <key>StartInterval</key>
     <integer>1200</integer>
     <key>RunAtLoad</key>
