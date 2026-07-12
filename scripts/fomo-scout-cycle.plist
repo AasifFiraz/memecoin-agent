@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd job for the automated fomo scouting pipeline. NOT active until
+  installed and loaded — see scripts/README.md for the manual activation
+  steps. Runs every 20 minutes.
+
+  Uses a login shell (`zsh -l`) so PATH includes nvm/opencli/claude the same
+  way it does in an interactive terminal — launchd's default environment is
+  minimal and won't find these tools otherwise (confirmed this machine:
+  claude at ~/.local/bin, opencli at ~/.nvm/versions/node/v24.8.0/bin, both
+  outside launchd's default PATH).
+
+  Points at the permanent repo path, not the git worktree this was built in
+  — worktrees are ephemeral and get cleaned up after the PR merges.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.memecoin-agent.fomo-scout-cycle</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-l</string>
+        <string>-c</string>
+        <string>cd /Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent &amp;&amp; ./scripts/fomo-scout-cycle.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>1200</integer>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/logs/fomo-scout-cycle.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/logs/fomo-scout-cycle.stderr.log</string>
+</dict>
+</plist>

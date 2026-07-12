@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+
+# fomo-scout-cycle operational/debug output — not curated data, noisy
+logs/fomo-scout-errors.log
+logs/fomo-scout-cycle.stdout.log
+logs/fomo-scout-cycle.stderr.log
