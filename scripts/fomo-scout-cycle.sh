@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 # One cycle of the automated fomo scouting pipeline:
 #   poll -> pre-filter (cheap, no LLM) -> gated full DD (claude -p, capped) ->
-#   ledger + scouting-history.md on PASS -> Telegram notify on PASS.
+#   ledger always -> scouting-history.md + Telegram on PASS or soft-FAIL.
+#
+# Soft vs hard FAIL (2026-07-12, see logs/feedback-log.md): the user has a
+# real track record of profitable investments in candidates that FAILed
+# hard-exclusion criteria on unverifiable/inconclusive grounds ($AssetH,
+# $HOODETF) rather than confirmed-bad grounds. A FAIL is only suppressed
+# from scouting-history.md/Telegram when failSeverity is "hard" (proven
+# scam/copycat/meme-only) — "soft" FAILs (data gap, too-early, real product
+# signal) surface just like PASS, clearly labeled as needing the user's own
+# DD rather than presented as a clean pass.
 #
 # Intended to run every 20min via launchd (see scripts/fomo-scout-cycle.plist).
 # Safe to run manually/repeatedly — all state is dedup-driven off the ledger.
@@ -72,8 +81,13 @@ Candidate:
 
 Run the full EXTERNAL CANDIDATE MODE pipeline: CA-source authenticity check, activity gate, all 7 hard exclusion criteria, fomo cross-check, and all 7 scoring criteria if it passes exclusion.
 
+If the candidate FAILs, classify the failure severity:
+- \"hard\" — confirmed bad: proven scam markers (mint authority not renounced, honeypot, extreme holder concentration), a proven copycat/impersonation pattern (riding a real project's name with zero verifiable affiliation), or the candidate is meme-only with no real product/technical signal at all.
+- \"soft\" — inconclusive, not confirmed-bad: anonymous team but real product/technical signal present, contract or liquidity that could not be verified (not confirmed malicious, just unconfirmable), an X account too new to fully assess, or dev activity borderline-stale but otherwise real. The user has a track record of profitable investments in exactly this category — do not default to \"hard\" just because a hard-exclusion criterion technically tripped; classify by whether the underlying evidence suggests something is actually wrong versus simply unverified.
+Omit failSeverity (use null) if exclusionStatus is PASS.
+
 After your normal narrative output, end with EXACTLY one line starting with 'RESULT_JSON: ' followed by a single-line JSON object with this schema (use null where genuinely unverifiable, never guess):
-{\"ticker\":\"...\",\"tokenAddress\":\"...\",\"network\":\"...\",\"exclusionStatus\":\"PASS or FAIL\",\"failReason\":\"...\",\"overallScore\":number or null,\"confidence\":\"Strong or Emerging or Speculative or null\",\"oneLineThesis\":\"...\"}"
+{\"ticker\":\"...\",\"tokenAddress\":\"...\",\"network\":\"...\",\"exclusionStatus\":\"PASS or FAIL\",\"failReason\":\"...\",\"failSeverity\":\"hard or soft or null\",\"overallScore\":number or null,\"confidence\":\"Strong or Emerging or Speculative or null\",\"oneLineThesis\":\"...\"}"
 
   echo "[$(date -u +%FT%TZ)] Running full DD on ${ticker} (${key})" >> "$ERROR_LOG"
 
@@ -93,10 +107,22 @@ After your normal narrative output, end with EXACTLY one line starting with 'RES
   jq -c --arg ts "$(date -u +%FT%TZ)" '. + {evaluatedAt: $ts, source: "fomo-alerts-poll"}' <<< "$result_line" >> "$CANDIDATES_LEDGER"
 
   status=$(jq -r '.exclusionStatus' <<< "$result_line")
-  if [ "$status" = "PASS" ]; then
+  severity=$(jq -r '.failSeverity // "null"' <<< "$result_line")
+
+  # Surface PASS and soft-FAIL alike (see header note) — suppress only
+  # hard-FAIL (confirmed bad, no point surfacing).
+  if [ "$status" = "PASS" ] || { [ "$status" = "FAIL" ] && [ "$severity" = "soft" ]; }; then
+    if [ "$status" = "PASS" ]; then
+      heading_label="auto-scouted via fomo alerts poll"
+      tg_label="🎯 *Token-scout PASS*"
+    else
+      heading_label="auto-scouted via fomo alerts poll — FAILED exclusion criteria (soft/inconclusive), needs your own DD"
+      tg_label="⚠️ *Failed exclusion (soft) — needs your own DD*"
+    fi
+
     {
       echo ""
-      echo "## $(date -u +%F) — \$${ticker} (auto-scouted via fomo alerts poll)"
+      echo "## $(date -u +%F) — \$${ticker} (${heading_label})"
       echo ""
       echo "$full_output" | sed '/^RESULT_JSON: /d'
     } >> "$SCOUTING_HISTORY"
@@ -104,9 +130,15 @@ After your normal narrative output, end with EXACTLY one line starting with 'RES
     score=$(jq -r '.overallScore // "n/a"' <<< "$result_line")
     confidence=$(jq -r '.confidence // "n/a"' <<< "$result_line")
     thesis=$(jq -r '.oneLineThesis // "no thesis"' <<< "$result_line")
-    tg_message="🎯 *Token-scout PASS*: \$${ticker}
+    failReason=$(jq -r '.failReason // ""' <<< "$result_line")
+    tg_message="${tg_label}: \$${ticker}
 Network: ${network} | Score: ${score} | Confidence: ${confidence}
-${thesis}
+${thesis}"
+    if [ "$status" = "FAIL" ]; then
+      tg_message="${tg_message}
+Why it failed: ${failReason}"
+    fi
+    tg_message="${tg_message}
 CA: \`${ca:-unknown}\`"
 
     ./scripts/telegram-notify.sh "$tg_message" >> "$ERROR_LOG" 2>&1 || echo "[$(date -u +%FT%TZ)] Telegram notify failed for ${ticker}" >> "$ERROR_LOG"

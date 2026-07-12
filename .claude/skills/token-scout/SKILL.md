@@ -147,9 +147,20 @@ on first). Flow per cycle:
    CANDIDATE MODE, capped at `MAX_DD_PER_CYCLE` (default 5) per cycle as a 
    burst safety valve — not a scheduling delay; anything clearing the 
    cheap filter is evaluated the same cycle it's found, not deferred.
-4. PASS candidates get a full entry appended to `logs/scouting-history.md` 
-   (same format as manual entries) and a condensed Telegram alert via 
-   `scripts/telegram-notify.sh`.
+4. On FAIL, the sub-invocation classifies severity — **hard** (confirmed 
+   scam/copycat/meme-only) stays suppressed (ledger only), **soft** 
+   (unverifiable/inconclusive but real product signal — e.g. anon team 
+   with real substance, unconfirmable contract, too-new account) surfaces 
+   the same as PASS. This is a direct standing correction (see 
+   `logs/feedback-log.md`, 2026-07-12): the user has a real track record 
+   of profitable investments in candidates that FAILed exclusion criteria 
+   on exactly this kind of data-gap grounds ($AssetH, $HOODETF) — a hard 
+   exclusion FAIL is not automatically a "don't show the user" signal.
+5. PASS and soft-FAIL candidates both get a full entry appended to 
+   `logs/scouting-history.md` (same format as manual entries) and a 
+   Telegram alert via `scripts/telegram-notify.sh` — soft-FAILs are 
+   clearly labeled as failed-but-needs-your-own-DD, never presented as a 
+   clean pass. Hard-FAILs never reach either.
 
 ## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
 `opencli fomo alerts --min-size 100` — pull recent buy activity from 

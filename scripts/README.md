@@ -9,8 +9,13 @@
   Reads credentials from `.env` (gitignored, never commit it).
 - `fomo-scout-cycle.sh` — one full cycle: poll -> cheap keyword pre-filter ->
   gated full DD via `claude -p` (capped at `MAX_DD_PER_CYCLE`, default 5) ->
-  on PASS, appends to `logs/scouting-history.md` and sends a Telegram alert.
-  Every evaluated candidate (PASS or FAIL) is logged to
+  on PASS *or soft-FAIL*, appends to `logs/scouting-history.md` and sends a
+  Telegram alert (soft-FAILs are labeled as failed-but-needs-your-own-DD,
+  never presented as a clean pass — see `logs/feedback-log.md` 2026-07-12
+  for why: hard-exclusion FAILs on unverifiable/inconclusive grounds have a
+  real track record of still being worth investing in). Hard-FAILs
+  (confirmed scam/copycat/meme-only) stay suppressed. Every evaluated
+  candidate (PASS or FAIL, either severity) is logged to
   `logs/fomo-candidates.jsonl`, which gates re-evaluation of the same token.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
