@@ -38,6 +38,14 @@
     pure raw-poll/cache accumulation with no reason to grow forever.
     `logs/fomo-candidates.jsonl` (dedup state) and `logs/scouting-history.md`
     (permanent record) are never pruned.
+  - Overlap protection (2026-07-12): uses a `logs/.fomo-scout-cycle.lock/`
+    lock dir (atomic `mkdir`, no `flock` on macOS by default) so a
+    slow/hung cycle can't have the next scheduled run stack on top of it —
+    confirmed happening once in practice (a cycle hung for 20+ minutes with
+    zero output, most likely a resource conflict with concurrent live
+    browser-automation testing against the same tab/extension). Stale locks
+    (crashed run that never cleaned up) are detected via checking if the
+    PID that created the lock is still alive, and cleared automatically.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
 - `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00

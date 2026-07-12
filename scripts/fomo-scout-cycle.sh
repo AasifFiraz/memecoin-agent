@@ -34,6 +34,29 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# Overlap protection (2026-07-12): a real cycle once hung with zero output
+# for 20+ minutes (most likely a resource conflict with concurrent live
+# browser-automation testing against the same tab/extension — not confirmed
+# as the sole possible cause though) and launchd fired the next scheduled
+# cycle right on top of it, since StartInterval has no built-in single-
+# instance enforcement. `mkdir` is atomic on POSIX filesystems (no
+# check-then-create race, unlike testing a regular file's existence first)
+# — no `flock` on macOS by default, this is the portable equivalent. Stale
+# locks (crashed run that never cleaned up) are detected via checking if
+# the PID that created the lock is still alive.
+LOCK_DIR="logs/.fomo-scout-cycle.lock"
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  if [ -f "$LOCK_DIR/pid" ] && kill -0 "$(cat "$LOCK_DIR/pid")" 2>/dev/null; then
+    echo "[$(date -u +%FT%TZ)] Another cycle (PID $(cat "$LOCK_DIR/pid")) is still running, skipping this run" >> logs/fomo-scout-errors.log
+    exit 0
+  fi
+  echo "[$(date -u +%FT%TZ)] Stale lock found (owning process no longer running), clearing and proceeding" >> logs/fomo-scout-errors.log
+  rm -rf "$LOCK_DIR"
+  mkdir "$LOCK_DIR"
+fi
+echo $$ > "$LOCK_DIR/pid"
+trap 'rm -rf "$LOCK_DIR"' EXIT
+
 ALERTS_LOG="logs/fomo-alerts-history.jsonl"
 CANDIDATES_LEDGER="logs/fomo-candidates.jsonl"
 PREFILTER_CACHE="logs/fomo-prefilter-cache.jsonl"
