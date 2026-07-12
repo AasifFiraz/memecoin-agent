@@ -43,6 +43,26 @@
 # $NAVEN, sitting unclassified for 5+ hours across 3 separate theses) never
 # got a verdict at all — not "filtered out," just never reached. Fixed by
 # redirecting `</dev/null` on both `claude -p` invocations.
+#
+# Parallel full-DD (2026-07-12): full-DD `claude -p` calls used to run one
+# at a time inline in the collection loop — real cycles observed 8-13min
+# between consecutive candidates (each is a genuine Sonnet research call).
+# Restructured into three passes: (1) dedup + cheap Haiku prefilter, serial,
+# unchanged logic, collects qualifying candidates into arrays instead of
+# running full-DD inline; (2) full-DD calls launched in the background,
+# batched at CONCURRENCY=3 at a time (plain `wait` after each batch, not
+# `wait -n` — this box only has bash 3.2, no `wait -n` support), each
+# wrapped in `timeout` and writing its full output to its own temp file, no
+# shared-state writes during this phase; (3) serial result processing reads
+# each temp file in original order and does the exact same
+# ledger/scouting-history/Telegram writes as before, one at a time — the
+# only code that touches shared files is now guaranteed single-threaded.
+# Concurrency doesn't change total API spend, only wall-clock time. The
+# collection loop below uses process substitution (`< <(...)`) instead of a
+# pipe specifically so array writes happen in the current shell, not a
+# subshell that would discard them when the loop exits — a pipe here would
+# silently lose the whole queue, a different failure mode than the stdin bug
+# above but the same root cause (an unexamined subshell boundary).
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -68,7 +88,8 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
   mkdir "$LOCK_DIR"
 fi
 echo $$ > "$LOCK_DIR/pid"
-trap 'rm -rf "$LOCK_DIR"' EXIT
+TMP_DD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fomo-dd.XXXXXX")
+trap 'rm -rf "$LOCK_DIR" "$TMP_DD_DIR"' EXIT
 
 ALERTS_LOG="logs/fomo-alerts-history.jsonl"
 CANDIDATES_LEDGER="logs/fomo-candidates.jsonl"
@@ -77,6 +98,7 @@ SCOUTING_HISTORY="logs/scouting-history.md"
 ERROR_LOG="logs/fomo-scout-errors.log"
 MAX_DD_PER_CYCLE="${MAX_DD_PER_CYCLE:-5}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
+DD_CONCURRENCY="${DD_CONCURRENCY:-3}"
 
 touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$ERROR_LOG"
 
@@ -190,8 +212,15 @@ End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNA
 
 candidates=$(jq -c 'select(.type == "thesis" and (.comment // "") != "")' "$ALERTS_LOG" 2>/dev/null || true)
 
-processed=0
-echo "$candidates" | while IFS= read -r item; do
+# Pass 1: dedup + cheap prefilter, serial (fast, already cache-guarded).
+# Collects qualifying candidates into parallel indexed arrays (bash 3.2 on
+# this box — no associative arrays, no `wait -n`) instead of running full-DD
+# inline. Process substitution (`< <(...)`), not a pipe — a pipe would run
+# this loop in a subshell, and array writes there vanish when the loop ends.
+declare -a Q_TICKER Q_CA Q_COMMENT Q_USERHANDLE Q_KEY
+queued=0
+
+while IFS= read -r item; do
   [ -z "$item" ] && continue
   ticker=$(jq -r '.ticker // "unknown"' <<< "$item")
   ca=$(jq -r '.tokenAddress // ""' <<< "$item")
@@ -206,13 +235,53 @@ echo "$candidates" | while IFS= read -r item; do
     continue
   fi
 
-  if [ "$processed" -ge "$MAX_DD_PER_CYCLE" ]; then
+  if [ "$queued" -ge "$MAX_DD_PER_CYCLE" ]; then
     echo "[$(date -u +%FT%TZ)] Cap hit (${MAX_DD_PER_CYCLE}/cycle) — deferring ${ticker} to next cycle" >> "$ERROR_LOG"
     continue
   fi
 
   userHandle=$(jq -r '.userHandle // "unknown"' <<< "$item")
-  network="robinhood"
+  Q_TICKER[$queued]="$ticker"
+  Q_CA[$queued]="$ca"
+  Q_COMMENT[$queued]="$comment"
+  Q_USERHANDLE[$queued]="$userHandle"
+  Q_KEY[$queued]="$key"
+  queued=$((queued + 1))
+done < <(echo "$candidates")
+
+# Pass 2: full-DD, batched in the background at DD_CONCURRENCY at a time.
+# Each job writes its full stdout to its own temp file and its exit code to
+# a sibling file; no shared-state file (ledger/scouting-history/Telegram) is
+# touched here — that's all Pass 3, serial. A portable bash-only timeout
+# (no `timeout`/`gtimeout` binary — macOS ships neither by default, same gap
+# already worked around for `shuf`/`flock` elsewhere in this pipeline)
+# bounds a single hung/slow call so it can't stall the whole batch.
+run_with_timeout() {
+  local seconds="$1" out_file="$2"; shift 2
+  "$@" > "$out_file" 2>> "$ERROR_LOG" &
+  local cmd_pid=$!
+  ( sleep "$seconds"; kill -9 "$cmd_pid" 2>/dev/null ) &
+  local killer_pid=$!
+  # set -e is active in this script — `wait` returns the waited process's
+  # own exit status, and a non-zero one (the normal case for a FAIL/timeout
+  # result, not just a bug) would abort this function immediately under
+  # set -e, before `return` ever runs. `|| cmd_exit=$?` is the standard
+  # set -e-safe idiom for capturing a command's real exit code.
+  local cmd_exit=0
+  wait "$cmd_pid" 2>/dev/null || cmd_exit=$?
+  kill "$killer_pid" 2>/dev/null || true
+  wait "$killer_pid" 2>/dev/null || true
+  return "$cmd_exit"
+}
+
+network="robinhood"
+running=0
+for ((i = 0; i < queued; i++)); do
+  ticker="${Q_TICKER[$i]}"
+  ca="${Q_CA[$i]}"
+  comment="${Q_COMMENT[$i]}"
+  userHandle="${Q_USERHANDLE[$i]}"
+  key="${Q_KEY[$i]}"
 
   prompt="You are running token-scout in EXTERNAL CANDIDATE MODE for a token surfaced from an automated fomo.family alert. Read /Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/.claude/skills/token-scout/SKILL.md and follow it exactly for EXTERNAL CANDIDATE MODE.
 
@@ -232,17 +301,48 @@ Omit failSeverity (use null) if exclusionStatus is PASS.
 After your normal narrative output, end with EXACTLY one line starting with 'RESULT_JSON: ' followed by a single-line JSON object with this schema (use null where genuinely unverifiable, never guess):
 {\"ticker\":\"...\",\"tokenAddress\":\"...\",\"network\":\"...\",\"exclusionStatus\":\"PASS or FAIL\",\"failReason\":\"...\",\"failSeverity\":\"hard or soft or null\",\"overallScore\":number or null,\"confidence\":\"Strong or Emerging or Speculative or null\",\"oneLineThesis\":\"...\"}"
 
-  echo "[$(date -u +%FT%TZ)] Running full DD on ${ticker} (${key})" >> "$ERROR_LOG"
+  echo "[$(date -u +%FT%TZ)] Running full DD on ${ticker} (${key}) [parallel batch, slot ${i}]" >> "$ERROR_LOG"
 
   # Scoped to exactly this invocation via --allowedTools (not global config,
   # not --dangerously-skip-permissions — see scripts/README.md). Research
   # tools only; no Write/Edit since this sub-invocation only prints results,
-  # the parent script owns all actual file writes.
-  full_output=$(claude -p "$prompt" --allowedTools "Bash WebFetch Read Grep Skill" </dev/null 2>> "$ERROR_LOG") || {
-    echo "[$(date -u +%FT%TZ)] claude -p failed for ${ticker}" >> "$ERROR_LOG"
-    continue
-  }
+  # the parent script owns all actual file writes (in Pass 3, after this
+  # background job has fully exited).
+  (
+    # Same set -e exit-code-capture idiom as inside run_with_timeout itself
+    # — a non-zero return (the normal case whenever claude -p genuinely
+    # fails or times out, not just a bug) would otherwise abort this
+    # subshell right here, before the exit file ever gets written.
+    dd_exit=0
+    run_with_timeout 600 "$TMP_DD_DIR/$i.out" claude -p "$prompt" --allowedTools "Bash WebFetch Read Grep Skill" </dev/null || dd_exit=$?
+    echo "$dd_exit" > "$TMP_DD_DIR/$i.exit"
+  ) &
 
+  running=$((running + 1))
+  if [ "$running" -ge "$DD_CONCURRENCY" ]; then
+    wait
+    running=0
+  fi
+done
+wait
+
+# Pass 3: serial result processing — reads each temp file in original
+# order, identical ledger/scouting-history/Telegram logic to before. All
+# API calls already finished in Pass 2; nothing here touches the network
+# except the (fast, non-LLM) Telegram send.
+for ((i = 0; i < queued; i++)); do
+  ticker="${Q_TICKER[$i]}"
+  ca="${Q_CA[$i]}"
+  key="${Q_KEY[$i]}"
+  out_file="$TMP_DD_DIR/$i.out"
+  exit_file="$TMP_DD_DIR/$i.exit"
+
+  if [ ! -f "$exit_file" ] || [ "$(cat "$exit_file")" != "0" ]; then
+    echo "[$(date -u +%FT%TZ)] claude -p failed or timed out for ${ticker}" >> "$ERROR_LOG"
+    continue
+  fi
+
+  full_output=$(cat "$out_file")
   result_line=$(grep '^RESULT_JSON: ' <<< "$full_output" | tail -1 | sed 's/^RESULT_JSON: //')
 
   if [ -z "$result_line" ] || ! jq -e . <<< "$result_line" > /dev/null 2>&1; then
@@ -290,8 +390,6 @@ CA: \`${ca:-unknown}\`"
 
     ./scripts/telegram-notify.sh "$tg_message" >> "$ERROR_LOG" 2>&1 || echo "[$(date -u +%FT%TZ)] Telegram notify failed for ${ticker}" >> "$ERROR_LOG"
   fi
-
-  processed=$((processed + 1))
 done
 
 echo "[$(date -u +%FT%TZ)] Cycle end" >> "$ERROR_LOG"
