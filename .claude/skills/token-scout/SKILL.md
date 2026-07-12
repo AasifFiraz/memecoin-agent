@@ -201,34 +201,36 @@ Triggered when the user provides a specific token/CA directly, found
 outside this system's own sourcing. Skip SOURCING ORDER entirely — go 
 straight through the following, in order, no shortcuts:
 
-### 1. CA-SOURCE AUTHENTICITY CHECK (mandatory, external-only)
-Confirm the CA/ticker the user provided actually traces to the project's 
-own official account — not a reply, quote-tweet, or third-party post. 
-Copycat contracts riding a real project's name are a common scam pattern 
-specifically for externally-sourced tokens that bypassed curated sourcing. 
-If the source can't be confirmed, treat this as an automatic FAIL and say 
-so plainly before proceeding further.
+**Calibration change log (2026-07-12, see logs/feedback-log.md for full 
+reasoning):** removed CA-Source Authenticity Check from this mode entirely 
+(user judged it unnecessary) and loosened the Activity Gate to X-only 
+(GitHub absence is normal, not a fail condition). The hard-exclusion 
+criteria below were also recalibrated — see that section for the current 
+count and reasoning per criterion.
 
-### 2. ACTIVITY GATE (same as deep-tech-scout's mandatory check)
-Last GitHub commit date + last X post date, checked directly, not 
-"unverified." FAIL immediately on stale or unfindable activity in either, 
-regardless of tech quality.
+### 1. ACTIVITY GATE (X only)
+Last X post date, checked directly, not "unverified." FAIL immediately if 
+it exceeds the inactivity window in exclusion-thresholds.md (3 days), 
+regardless of tech quality. GitHub is NOT part of this gate — many real 
+projects have no public repo, and that's normal. If a repo exists, its 
+activity still feeds into scoring (see SCORING CRITERIA below), just isn't 
+a pass/fail gate here.
 
-### 3. HARD EXCLUSION CRITERIA (all 7, full rigor — no exceptions for being user-supplied)
+### 2. HARD EXCLUSION CRITERIA
 Apply exactly as for any sourced candidate. Being handed directly by the 
 user does not exempt a candidate from any exclusion criterion.
 
-### 4. FOMO CROSS-CHECK
+### 3. FOMO CROSS-CHECK
 Run the same fomo.family sourcing block used elsewhere in this file — 
 `opencli fomo feed`/`thesis` for this specific token, to see if traders 
 you follow have any independent activity or thesis on it.
 
-### 5. SCORING CRITERIA
+### 4. SCORING CRITERIA
 Apply all 7. If no meta context is known/relevant, ask the user which 
 meta (if any) they believe this ties to, or score Meta Relevance as N/A 
 rather than guessing.
 
-### 6. FOLLOW-ON, if candidate passes
+### 5. FOLLOW-ON, if candidate passes
 - If a GitHub repo exists → run CODE-AUDIT
 - Liquidity/price verification remains the user's manual step, unchanged
 
@@ -236,27 +238,49 @@ rather than guessing.
 Check each candidate against every item below. Any single FAIL disqualifies 
 the candidate regardless of how strong other criteria look.
 
-1. **Market cap / attention stage**: already at or near the "established" 
-   threshold for its network per exclusion-thresholds.md → FAIL.
-2. **Dev/team inactivity**: no commits, releases, or public team communication 
-   within the inactivity window in exclusion-thresholds.md → FAIL.
-3. **Liquidity**: below the minimum liquidity threshold, OR cannot be 
-   verified → FAIL. Do not assume adequate liquidity when you can't confirm it.
-4. **Team credibility**: fully anonymous team AND no notable backer AND no 
+**Calibration change log (2026-07-12, see logs/feedback-log.md):** removed 
+the original Liquidity criterion — the user checks this manually after 
+candidates are sent, no need to gate on it here. Market cap/stage is now 
+passive-only (never an active price/MC query, per this skill's own OUT OF 
+SCOPE rule — the two were previously inconsistent with each other). 
+Dev/team activity no longer requires GitHub specifically.
+
+1. **Market cap / attention stage (passive-only)**: judge only from a MC 
+   figure already passively present in data you're already using (e.g. a 
+   fomo alert's own usdAmount/MC field, a trader's tweet stating a figure) 
+   — never actively query DexScreener/CoinGecko or any price API for this, 
+   per OUT OF SCOPE below. If no such figure is available, this criterion 
+   is N/A — do not FAIL for lack of data, and do not guess or estimate a 
+   figure to fill the gap. FAIL only if a passively-observed figure 
+   clearly places the token at or near the "established" threshold for its 
+   network.
+2. **Dev/team activity**: FAIL only if there is genuinely no activity 
+   signal at all — no commits, no releases, AND no public team 
+   communication/announcements — within the inactivity window in 
+   exclusion-thresholds.md (3 days). A missing or nonexistent GitHub repo 
+   is not itself a FAIL condition — many real projects have no public 
+   repo, and that's normal. If a repo exists, note its staleness for 
+   scoring (still covered there), but its absence or staleness alone does 
+   not FAIL this criterion as long as the team is visibly active elsewhere 
+   (X posts, product updates, feature announcements).
+3. **Team credibility**: fully anonymous team AND no notable backer AND no 
    exceptionally strong product/code signal → FAIL.
-5. **Contract red flags**: mint authority not renounced, extreme holder 
+4. **Contract red flags**: mint authority not renounced, extreme holder 
    concentration, or any honeypot/scam indicator → FAIL, flag prominently — 
-   overrides all other criteria.
-6. **Network**: not on SOL/BNB/BASE → does not auto-FAIL, requires an 
+   overrides all other criteria. This must be a real, direct check (block 
+   explorer / on-chain data) — never assumed clean or flagged without 
+   verification. If it genuinely cannot be checked, say so explicitly 
+   rather than treating it as passed by default.
+5. **Network**: not on SOL/BNB/BASE → does not auto-FAIL, requires an 
    explicit override thesis (see Network Override).
-7. **Social presence (X/Twitter)**: check the project's official X account 
+6. **Social presence (X/Twitter)**: check the project's official X account 
    specifically — creation date, date of most recent post, rough 
    follower/engagement sanity check (flag likely-purchased followers relative 
    to engagement). FAIL if: no official account found, OR last post exceeds 
    the dev-inactivity window from exclusion-thresholds.md, OR the account 
    was clearly abandoned after a launch-hype spike with no follow-up. This 
-   is independent of Criterion 2 (GitHub) — score/fail each separately; a 
-   project can fail here with active code, or vice versa.
+   is independent of Criterion 2 (dev/team activity) — score/fail each 
+   separately.
 
    **Known noise pattern to disregard (2026-07-12):** generic "vote for 
    $TICKER on Moonshot Top 100 Leaderboard" posts (near-identical copy 
@@ -274,7 +298,7 @@ Score each 1-5, with a one-line justification citing actual evidence:
 1. **Meta relevance**: direct / adjacent / tenuous fit
 2. **Team activity (code)**: GitHub commit frequency, contributor spread
 3. **Social presence (X)**: account activity/legitimacy, scored separately 
-   from code activity per Criterion 7
+   from code activity per HARD EXCLUSION CRITERIA's Criterion 6
 4. **Product substance**: real, specific problem solved vs. thin wrapper
 5. **Stage**: how early relative to the meta's bellwether — state reasoning
 6. **Network fit**: SOL/BNB/BASE = full marks; others require Network Override
