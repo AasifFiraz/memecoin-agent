@@ -91,7 +91,11 @@ After your normal narrative output, end with EXACTLY one line starting with 'RES
 
   echo "[$(date -u +%FT%TZ)] Running full DD on ${ticker} (${key})" >> "$ERROR_LOG"
 
-  full_output=$(claude -p "$prompt" 2>> "$ERROR_LOG") || {
+  # Scoped to exactly this invocation via --allowedTools (not global config,
+  # not --dangerously-skip-permissions — see scripts/README.md). Research
+  # tools only; no Write/Edit since this sub-invocation only prints results,
+  # the parent script owns all actual file writes.
+  full_output=$(claude -p "$prompt" --allowedTools "Bash WebFetch Read Grep Skill" 2>> "$ERROR_LOG") || {
     echo "[$(date -u +%FT%TZ)] claude -p failed for ${ticker}" >> "$ERROR_LOG"
     continue
   }
