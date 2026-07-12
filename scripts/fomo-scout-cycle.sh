@@ -36,12 +36,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 ALERTS_LOG="logs/fomo-alerts-history.jsonl"
 CANDIDATES_LEDGER="logs/fomo-candidates.jsonl"
+PREFILTER_CACHE="logs/fomo-prefilter-cache.jsonl"
 SCOUTING_HISTORY="logs/scouting-history.md"
 ERROR_LOG="logs/fomo-scout-errors.log"
 MAX_DD_PER_CYCLE="${MAX_DD_PER_CYCLE:-5}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 
-touch "$CANDIDATES_LEDGER" "$ERROR_LOG"
+touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$ERROR_LOG"
 
 echo "[$(date -u +%FT%TZ)] Cycle start" >> "$ERROR_LOG"
 
@@ -68,6 +69,20 @@ if [ -s "$ALERTS_LOG" ]; then
   fi
 fi
 
+# 1c. Same pruning, same reasoning, applied to the Haiku pre-filter cache
+#     (below) — bounded growth, same retention window.
+if [ -s "$PREFILTER_CACHE" ]; then
+  cutoff=$(date -u -v-"${RETENTION_DAYS}"d +%Y-%m-%dT%H:%M:%SZ)
+  cache_before=$(wc -l < "$PREFILTER_CACHE" | tr -d ' ')
+  tmp_cache="${PREFILTER_CACHE}.tmp"
+  jq -c --arg cutoff "$cutoff" 'select(.classifiedAt >= $cutoff)' "$PREFILTER_CACHE" > "$tmp_cache" && mv "$tmp_cache" "$PREFILTER_CACHE"
+  cache_after=$(wc -l < "$PREFILTER_CACHE" | tr -d ' ')
+  cache_pruned=$((cache_before - cache_after))
+  if [ "$cache_pruned" -gt 0 ]; then
+    echo "[$(date -u +%FT%TZ)] Pruned ${cache_pruned} entries older than ${RETENTION_DAYS}d from ${PREFILTER_CACHE}" >> "$ERROR_LOG"
+  fi
+fi
+
 # 2. Cheap pre-filter — Haiku classification, not a keyword regex (see
 #    header note for why). Runs unrestricted on every new thesis-type item
 #    each cycle (no MAX_DD_PER_CYCLE cap here — that cap applies only to
@@ -80,16 +95,41 @@ already_evaluated() {
   jq -e --arg k "$key" 'select((.tokenAddress // (.ticker + "|" + .network)) == $k)' "$CANDIDATES_LEDGER" > /dev/null 2>&1
 }
 
-# Cheap Haiku pass. Bash+Skill only (agent-reach's twitter-cli backend can
-# read an individual linked tweet directly — CLAUDE.md forbids this
-# unattended job from auto-invoking OpenCLI, which is manual-invoke-only).
-# No WebFetch: agent-reach is the project's designated default for X reads,
-# not a raw fetch — and X generally blocks unauthenticated raw fetches
-# anyway. Outputs exactly one line, UTILITY_SIGNAL: yes|no, parsed below —
-# if that line is missing/malformed, fail closed (treat as "no") rather
-# than silently promoting something the classifier couldn't parse.
+# Cheap Haiku pass, cached. Bash+Skill only (agent-reach's twitter-cli
+# backend can read an individual linked tweet directly — CLAUDE.md forbids
+# this unattended job from auto-invoking OpenCLI, which is
+# manual-invoke-only). No WebFetch: agent-reach is the project's designated
+# default for X reads, not a raw fetch — and X generally blocks
+# unauthenticated raw fetches anyway. Outputs exactly one line,
+# UTILITY_SIGNAL: yes|no, parsed below — if that line is missing/malformed,
+# fail closed (treat as "no") rather than silently promoting something the
+# classifier couldn't parse.
+#
+# Cache (2026-07-12): keyed on (ticker, sha256 of the exact comment text),
+# NOT a permanent per-ticker blacklist like the full-DD ledger above — a
+# meme-flavored mention today shouldn't silently suppress a genuinely
+# different, more substantive thesis for the same ticker later. Only
+# byte-identical repeat text (e.g. the same alert resurfacing, or a
+# near-verbatim repost) skips the Haiku call. Same RETENTION_DAYS window as
+# the alerts log (pruned in step 1c above).
+prefilter_cache_lookup() {
+  local ticker="$1" hash="$2"
+  jq -r --arg t "$ticker" --arg h "$hash" 'select(.ticker == $t and .commentHash == $h) | .verdict' "$PREFILTER_CACHE" 2>/dev/null | tail -1
+}
+
 has_utility_signal() {
   local ticker="$1" comment="$2"
+  local comment_hash
+  comment_hash=$(printf '%s' "$comment" | shasum -a 256 | cut -d' ' -f1)
+
+  local cached
+  cached=$(prefilter_cache_lookup "$ticker" "$comment_hash")
+  if [ "$cached" = "yes" ]; then
+    return 0
+  elif [ "$cached" = "no" ]; then
+    return 1
+  fi
+
   local classify_prompt="Classify this fomo.family trader thesis for token \$${ticker}: does it describe a real product, protocol, or technology with genuine utility signal, or is it meme/PnL/hype talk with no real substance?
 
 Thesis text: \"${comment}\"
@@ -98,9 +138,18 @@ If this text includes a link to a tweet and the caption alone is too thin to jud
 
 End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNAL: no'"
 
-  local out
+  local out verdict
   out=$(claude -p "$classify_prompt" --model claude-haiku-4-5-20251001 --allowedTools "Bash Skill" 2>> "$ERROR_LOG") || return 1
-  grep -q '^UTILITY_SIGNAL: yes' <<< "$out"
+
+  if grep -q '^UTILITY_SIGNAL: yes' <<< "$out"; then
+    verdict="yes"
+  else
+    verdict="no"
+  fi
+  jq -cn --arg t "$ticker" --arg h "$comment_hash" --arg v "$verdict" --arg ts "$(date -u +%FT%TZ)" \
+    '{ticker: $t, commentHash: $h, verdict: $v, classifiedAt: $ts}' >> "$PREFILTER_CACHE"
+
+  [ "$verdict" = "yes" ]
 }
 
 candidates=$(jq -c 'select(.type == "thesis" and (.comment // "") != "")' "$ALERTS_LOG" 2>/dev/null || true)

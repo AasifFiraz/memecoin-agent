@@ -7,22 +7,30 @@
   to run manually anytime.
 - `telegram-notify.sh` — sends a message to the configured Telegram chat.
   Reads credentials from `.env` (gitignored, never commit it).
-- `fomo-scout-cycle.sh` — one full cycle: poll -> cheap keyword pre-filter ->
-  gated full DD via `claude -p` (capped at `MAX_DD_PER_CYCLE`, default 5) ->
-  on PASS *or soft-FAIL*, appends to `logs/scouting-history.md` and sends a
-  Telegram alert (soft-FAILs are labeled as failed-but-needs-your-own-DD,
-  never presented as a clean pass — see `logs/feedback-log.md` 2026-07-12
-  for why: hard-exclusion FAILs on unverifiable/inconclusive grounds have a
-  real track record of still being worth investing in). Hard-FAILs
-  (confirmed scam/copycat/meme-only) stay suppressed. Every evaluated
-  candidate (PASS or FAIL, either severity) is logged to
-  `logs/fomo-candidates.jsonl`, which gates re-evaluation of the same token.
-  Also prunes `logs/fomo-alerts-history.jsonl` each cycle to a
-  `RETENTION_DAYS`-day window (default 30) — this file is pure raw-poll
-  accumulation with no reason to grow forever (its only job is supplying
-  "what's new" to the pre-filter; an entry's text never changes once
-  captured). `logs/fomo-candidates.jsonl` (dedup state) and
-  `logs/scouting-history.md` (permanent record) are never pruned.
+- `fomo-scout-cycle.sh` — one full cycle: poll -> cheap Haiku classification
+  pre-filter -> gated full DD via `claude -p` (Sonnet, capped at
+  `MAX_DD_PER_CYCLE`, default 5) -> on PASS *or soft-FAIL*, appends to
+  `logs/scouting-history.md` and sends a Telegram alert (soft-FAILs are
+  labeled as failed-but-needs-your-own-DD, never presented as a clean pass
+  — see `logs/feedback-log.md` 2026-07-12 for why: hard-exclusion FAILs on
+  unverifiable/inconclusive grounds have a real track record of still being
+  worth investing in). Hard-FAILs (confirmed scam/copycat/meme-only) stay
+  suppressed. Every full-DD-evaluated candidate (PASS or FAIL, either
+  severity) is logged to `logs/fomo-candidates.jsonl`, which permanently
+  gates re-evaluation of the same token — never pruned, since re-running
+  full DD on an already-decided token wastes real Sonnet cost.
+  - Pre-filter is a cheap `claude-haiku-4-5-20251001` classification call
+    (not a keyword regex — see the script's header note for why that was
+    replaced 2026-07-12), cached in `logs/fomo-prefilter-cache.jsonl` keyed
+    on (ticker, exact comment-text hash) — a byte-identical repeat mention
+    skips the Haiku call, but a genuinely different/more substantive thesis
+    for the same ticker still gets evaluated fresh (deliberately not a
+    permanent per-ticker blacklist).
+  - Prunes `logs/fomo-alerts-history.jsonl` and `logs/fomo-prefilter-cache.jsonl`
+    each cycle to a `RETENTION_DAYS`-day window (default 30) — both are
+    pure raw-poll/cache accumulation with no reason to grow forever.
+    `logs/fomo-candidates.jsonl` (dedup state) and `logs/scouting-history.md`
+    (permanent record) are never pruned.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
 

@@ -258,6 +258,16 @@ the candidate regardless of how strong other criteria look.
    is independent of Criterion 2 (GitHub) — score/fail each separately; a 
    project can fail here with active code, or vice versa.
 
+   **Known noise pattern to disregard (2026-07-12):** generic "vote for 
+   $TICKER on Moonshot Top 100 Leaderboard" posts (near-identical copy 
+   across unrelated accounts, linking to `moonshot-listing-*.netlify.app`-
+   style vote pages with a "Listing ID") appear near-universally across 
+   tokens on this platform, unrelated to any specific project's quality — 
+   confirmed by the user as generic platform-wide spam, not targeted 
+   activity. Do not weight this pattern as a red flag (or as organic 
+   engagement) for any candidate; note its presence if relevant but do not 
+   let it move an exclusion/scoring verdict either direction.
+
 ## SCORING CRITERIA (only for candidates that pass all exclusions)
 Score each 1-5, with a one-line justification citing actual evidence:
 
