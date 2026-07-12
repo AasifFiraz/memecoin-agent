@@ -30,6 +30,19 @@
 #
 # Intended to run every 20min via launchd (see scripts/fomo-scout-cycle.plist).
 # Safe to run manually/repeatedly — all state is dedup-driven off the ledger.
+#
+# Stdin-truncation bug (fixed 2026-07-12): both `claude -p` calls below run
+# inside the candidates `while read` loop, which is fed via a pipe
+# (`echo "$candidates" | while ...`). Without explicit stdin redirection, a
+# subprocess invoked inside such a loop can read from — and drain — the
+# loop's own input stream. Reproduced directly: a 3-line piped while-loop
+# calling bare `claude -p` processed only the first line before silently
+# exiting clean, no error. Real-world effect: exactly one new
+# (ticker, comment) pair got prefilter-classified per cycle regardless of
+# how many were actually new that cycle, so most new alerts (including
+# $NAVEN, sitting unclassified for 5+ hours across 3 separate theses) never
+# got a verdict at all — not "filtered out," just never reached. Fixed by
+# redirecting `</dev/null` on both `claude -p` invocations.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -162,7 +175,7 @@ If this text includes a link to a tweet and the caption alone is too thin to jud
 End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNAL: no'"
 
   local out verdict
-  out=$(claude -p "$classify_prompt" --model claude-haiku-4-5-20251001 --allowedTools "Bash Skill" 2>> "$ERROR_LOG") || return 1
+  out=$(claude -p "$classify_prompt" --model claude-haiku-4-5-20251001 --allowedTools "Bash Skill" </dev/null 2>> "$ERROR_LOG") || return 1
 
   if grep -q '^UTILITY_SIGNAL: yes' <<< "$out"; then
     verdict="yes"
@@ -225,7 +238,7 @@ After your normal narrative output, end with EXACTLY one line starting with 'RES
   # not --dangerously-skip-permissions — see scripts/README.md). Research
   # tools only; no Write/Edit since this sub-invocation only prints results,
   # the parent script owns all actual file writes.
-  full_output=$(claude -p "$prompt" --allowedTools "Bash WebFetch Read Grep Skill" 2>> "$ERROR_LOG") || {
+  full_output=$(claude -p "$prompt" --allowedTools "Bash WebFetch Read Grep Skill" </dev/null 2>> "$ERROR_LOG") || {
     echo "[$(date -u +%FT%TZ)] claude -p failed for ${ticker}" >> "$ERROR_LOG"
     continue
   }
