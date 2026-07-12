@@ -1,7 +1,23 @@
 #!/usr/bin/env bash
 # One cycle of the automated fomo scouting pipeline:
-#   poll -> pre-filter (cheap, no LLM) -> gated full DD (claude -p, capped) ->
+#   poll -> pre-filter (Haiku classification) -> gated full DD (Sonnet, claude -p, capped) ->
 #   ledger always -> scouting-history.md + Telegram on PASS or soft-FAIL.
+#
+# Pre-filter history (2026-07-12): started as a pure bash/jq keyword regex
+# (zero LLM cost). Real-world testing found it missed genuine candidates —
+# $BioLLM ("bio-AI... partnered with a multi-million dollar company") and
+# $HOODETF ("borrow against their ETF baskets") both used zero words from
+# the crypto-infra-centric keyword list despite describing real products.
+# Same structural gap already documented in deep-tech-scout/SKILL.md
+# 2026-07-11 ($BioLLM appears there too) — a fixed keyword list can't cover
+# every domain a genuinely novel product might describe itself in, and it's
+# also blind to thin captions that hide real substance behind a linked
+# tweet (fomo's comment field has no separate structured link — the URL is
+# just embedded in the free text). Replaced with a cheap Haiku
+# classification pass that can read a linked tweet via agent-reach before
+# judging, rather than a static keyword match. Real cost (~15-20 haiku
+# calls/cycle), still far cheaper than promoting everything to full Sonnet
+# DD.
 #
 # Soft vs hard FAIL (2026-07-12, see logs/feedback-log.md): the user has a
 # real track record of profitable investments in candidates that FAILed
@@ -52,18 +68,39 @@ if [ -s "$ALERTS_LOG" ]; then
   fi
 fi
 
-# 2. Cheap pre-filter (no LLM cost) — token-scout's FOMO PRE-FILTER heuristic,
-#    approximated via keyword matching since this runs in plain bash, not an
-#    agent. Cruder than a real judgment call — genuine borderline cases may
-#    slip through in either direction. Only thesis-type entries have text to
-#    judge; swap_buy/swap_sell carry no description and are skipped here
+# 2. Cheap pre-filter — Haiku classification, not a keyword regex (see
+#    header note for why). Runs unrestricted on every new thesis-type item
+#    each cycle (no MAX_DD_PER_CYCLE cap here — that cap applies only to
+#    the expensive full-DD stage below). Only thesis-type entries have text
+#    to judge; swap_buy/swap_sell carry no description and are skipped here
 #    (not logged to the ledger, so a later thesis for the same ticker isn't
 #    blocked).
-UTILITY_PATTERN='protocol|infrastructure|SDK|API|platform|integration|settlement|oracle|compliance|custody|verifiable|authorization|x402|github|open.source|smart contract|on-chain|framework|launchpad|treasury|RWA|tokeniz|agent payments|repo\b'
-
 already_evaluated() {
   local key="$1"
   jq -e --arg k "$key" 'select((.tokenAddress // (.ticker + "|" + .network)) == $k)' "$CANDIDATES_LEDGER" > /dev/null 2>&1
+}
+
+# Cheap Haiku pass. Bash+Skill only (agent-reach's twitter-cli backend can
+# read an individual linked tweet directly — CLAUDE.md forbids this
+# unattended job from auto-invoking OpenCLI, which is manual-invoke-only).
+# No WebFetch: agent-reach is the project's designated default for X reads,
+# not a raw fetch — and X generally blocks unauthenticated raw fetches
+# anyway. Outputs exactly one line, UTILITY_SIGNAL: yes|no, parsed below —
+# if that line is missing/malformed, fail closed (treat as "no") rather
+# than silently promoting something the classifier couldn't parse.
+has_utility_signal() {
+  local ticker="$1" comment="$2"
+  local classify_prompt="Classify this fomo.family trader thesis for token \$${ticker}: does it describe a real product, protocol, or technology with genuine utility signal, or is it meme/PnL/hype talk with no real substance?
+
+Thesis text: \"${comment}\"
+
+If this text includes a link to a tweet and the caption alone is too thin to judge, run \`twitter tweet URL_OR_ID\` via Bash (agent-reach's twitter-cli backend, reads a single tweet including replies — see /Users/aasifnawaz/.claude/skills/agent-reach/references/social.md) to read the linked content before deciding. Do not judge on a thin caption alone if a link is present and unread — and do not attempt any other tool (e.g. a generic web fetch) for this, only the exact command above.
+
+End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNAL: no'"
+
+  local out
+  out=$(claude -p "$classify_prompt" --model claude-haiku-4-5-20251001 --allowedTools "Bash Skill" 2>> "$ERROR_LOG") || return 1
+  grep -q '^UTILITY_SIGNAL: yes' <<< "$out"
 }
 
 candidates=$(jq -c 'select(.type == "thesis" and (.comment // "") != "")' "$ALERTS_LOG" 2>/dev/null || true)
@@ -80,7 +117,7 @@ echo "$candidates" | while IFS= read -r item; do
     continue
   fi
 
-  if ! grep -qEi "$UTILITY_PATTERN" <<< "$comment"; then
+  if ! has_utility_signal "$ticker" "$comment"; then
     continue
   fi
 
