@@ -81,6 +81,15 @@ token-scout.md's "SOURCE: fomo.family" section — same commands
 that section now if you haven't already this session; do not proceed to 
 scoring without having actually run it, not just acknowledged it exists.
 
+## DEEP-HISTORY MODE (shared with token-scout.md — do not duplicate, opt-in only)
+Same rule as token-scout.md's "DEEP-HISTORY MODE" section in full: default 
+sourcing above (step 1's bounded X-search sweep, step 2's podcast/channel 
+check) stays default-depth unless the user explicitly asks for deeper 
+history. When they do, apply that section's per-source ceilings and cost 
+controls unchanged — `twitter search`'s `--since`/`--until` windowed sweep 
+is the only source with real depth here too; GitHub verification (step 5) 
+is unaffected since it's a point-in-time check, not a history pull.
+
 ## OUT OF SCOPE — DEFERRED TO USER (inherited from token-scout.md)
 Same rule applies here in full: no active price/liquidity/MC queries or 
 estimates, passive attributed mentions only. See token-scout.md for the 

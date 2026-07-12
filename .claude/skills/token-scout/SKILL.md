@@ -74,6 +74,64 @@ State explicitly which list tier(s) were used, which lists were checked
 vs. skipped (and why), and confirm the search sweep ran, so the user can 
 see coverage.
 
+## DEEP-HISTORY MODE (opt-in only — never default)
+Default SOURCING ORDER above pulls only what each source natively returns 
+(most-recent items up to a default limit). This is normal and correct for 
+every regular scan. Do NOT switch into deep-history mode unless the user 
+explicitly asks for it — phrases like "deep history scan," "go back N 
+days/hours," "full pull," "un-truncated." A request for "more candidates" 
+or "broader scan" (Tier 2 lists) is NOT this — that's still default mode.
+
+**What's actually achievable per source (verified against the CLIs 
+directly, not assumed):**
+- **`twitter search` (twitter-cli)** — has real `--since`/`--until` date 
+  bounds. This is the only source with genuine depth. Walk backward in 
+  day-sized (or smaller) windows from today, capped at **max 5-7 windowed 
+  calls per invocation**. If the user's requested depth would need more 
+  than that, say so and ask them to split into multiple runs rather than 
+  silently exceeding the cap or silently truncating to less than asked.
+- **`opencli twitter list-tweets`** — `--limit` only (default 50), no 
+  cursor/offset param exists. Depth = raise `--limit` toward its tested 
+  ceiling (verify the real ceiling empirically before relying on it — 
+  don't assume it scales arbitrarily). This is a "most-recent-N" cap, not 
+  a time window — state plainly that it cannot reach further back in time 
+  than that cap regardless of how much history the user asks for.
+- **`opencli fomo alerts`** — hard-capped at `--limit 50` per call, and a 
+  real `lastId` cursor param was confirmed to exist (2026-07-12 recon) but 
+  could not be triggered programmatically (scroll and hover+scroll both 
+  failed against a live authenticated tab — see 
+  `~/.opencli/sites/fomo/notes.md`). Depth here comes from **temporal 
+  polling, not pagination**: `scripts/fomo-alerts-poll.sh` calls the 
+  adapter repeatedly, deduping into `logs/fomo-alerts-history.jsonl`. 
+  Space calls **10s+ apart** — back-to-back invocations fail with a 
+  network-capture timeout (confirmed). This only accumulates depth over 
+  real elapsed time (the feed always returns its current most-recent 50, 
+  never older); it cannot retroactively fetch history that predates when 
+  polling started.
+
+**Cost control (mandatory, not optional):**
+- Never dump raw JSON/YAML pulls directly into the conversation. Redirect 
+  full pulls to a scratch file (session tmp dir), then grep/jq for 
+  ticker/CA/keyword hits before surfacing anything — full data stays on 
+  disk, only matches + counts enter context.
+- State the exact time range actually covered and the number of calls 
+  used in the output, same as the existing "state which lists were 
+  checked" requirement above — this is how the user verifies depth was 
+  real, not assumed.
+- Never parallelize deep pulls against `opencli` (live logged-in browser 
+  session) — serialize them to avoid rate-limit/bot-detection risk on the 
+  underlying site.
+
+**Note on fomo's pagination (resolved 2026-07-12):** a real `lastId` 
+cursor param was confirmed via live network recon, but no programmatic 
+trigger was found (scroll and hover+scroll both failed) — see 
+`~/.opencli/sites/fomo/notes.md` for the full investigation. 
+`alerts.js` was deliberately NOT modified — wiring in a cursor arg with 
+no working trigger would just hang or silently no-op. Depth is achieved 
+instead via `scripts/fomo-alerts-poll.sh` (temporal polling + dedupe, see 
+bullet above), which needs no adapter change and no live-session 
+involvement to run.
+
 ## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
 `opencli fomo alerts --min-size 100` — pull recent buy activity from 
 traders you follow (test this threshold against real volume before 
