@@ -196,6 +196,42 @@ Only tokens passing this pre-filter proceed to:
 claims not fact — then the standard exclusion/scoring criteria, same as 
 any other source.
 
+## EXTERNAL CANDIDATE MODE
+Triggered when the user provides a specific token/CA directly, found 
+outside this system's own sourcing. Skip SOURCING ORDER entirely — go 
+straight through the following, in order, no shortcuts:
+
+### 1. CA-SOURCE AUTHENTICITY CHECK (mandatory, external-only)
+Confirm the CA/ticker the user provided actually traces to the project's 
+own official account — not a reply, quote-tweet, or third-party post. 
+Copycat contracts riding a real project's name are a common scam pattern 
+specifically for externally-sourced tokens that bypassed curated sourcing. 
+If the source can't be confirmed, treat this as an automatic FAIL and say 
+so plainly before proceeding further.
+
+### 2. ACTIVITY GATE (same as deep-tech-scout's mandatory check)
+Last GitHub commit date + last X post date, checked directly, not 
+"unverified." FAIL immediately on stale or unfindable activity in either, 
+regardless of tech quality.
+
+### 3. HARD EXCLUSION CRITERIA (all 7, full rigor — no exceptions for being user-supplied)
+Apply exactly as for any sourced candidate. Being handed directly by the 
+user does not exempt a candidate from any exclusion criterion.
+
+### 4. FOMO CROSS-CHECK
+Run the same fomo.family sourcing block used elsewhere in this file — 
+`opencli fomo feed`/`thesis` for this specific token, to see if traders 
+you follow have any independent activity or thesis on it.
+
+### 5. SCORING CRITERIA
+Apply all 7. If no meta context is known/relevant, ask the user which 
+meta (if any) they believe this ties to, or score Meta Relevance as N/A 
+rather than guessing.
+
+### 6. FOLLOW-ON, if candidate passes
+- If a GitHub repo exists → run CODE-AUDIT
+- Liquidity/price verification remains the user's manual step, unchanged
+
 ## HARD EXCLUSION CRITERIA (reject before scoring — do not soften these)
 Check each candidate against every item below. Any single FAIL disqualifies 
 the candidate regardless of how strong other criteria look.

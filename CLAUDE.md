@@ -4,10 +4,8 @@
 
 On every session start, read (in this order):
 
-1. /profile/voice-profile.md — if this file does not exist or is marked incomplete,
-   invoke ONBOARD before any other skill, regardless of what the user asked for.
-2. /profile/exclusion-thresholds.md
-3. /logs/feedback-log.md — apply any standing corrections logged here to current
+1. /profile/exclusion-thresholds.md
+2. /logs/feedback-log.md — apply any standing corrections logged here to current
    behavior without being re-told.
 
 ## ROLE
