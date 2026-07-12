@@ -74,6 +74,61 @@ State explicitly which list tier(s) were used, which lists were checked
 vs. skipped (and why), and confirm the search sweep ran, so the user can 
 see coverage.
 
+## DEEP-HISTORY MODE (opt-in only — never default)
+Default SOURCING ORDER above pulls only what each source natively returns 
+(most-recent items up to a default limit). This is normal and correct for 
+every regular scan. Do NOT switch into deep-history mode unless the user 
+explicitly asks for it — phrases like "deep history scan," "go back N 
+days/hours," "full pull," "un-truncated." A request for "more candidates" 
+or "broader scan" (Tier 2 lists) is NOT this — that's still default mode.
+
+**What's actually achievable per source (verified against the CLIs 
+directly, not assumed):**
+- **`twitter search` (twitter-cli)** — has real `--since`/`--until` date 
+  bounds. This is the only source with genuine depth. Walk backward in 
+  day-sized (or smaller) windows from today, capped at **max 5-7 windowed 
+  calls per invocation**. If the user's requested depth would need more 
+  than that, say so and ask them to split into multiple runs rather than 
+  silently exceeding the cap or silently truncating to less than asked.
+- **`opencli twitter list-tweets`** — `--limit` only (default 50), no 
+  cursor/offset param exists. Depth = raise `--limit` toward its tested 
+  ceiling (verify the real ceiling empirically before relying on it — 
+  don't assume it scales arbitrarily). This is a "most-recent-N" cap, not 
+  a time window — state plainly that it cannot reach further back in time 
+  than that cap regardless of how much history the user asks for.
+- **`opencli fomo alerts`** — hard-capped at `--limit 50` by the tool 
+  itself (`limit must be <= 50`), and the underlying API 
+  (`feed/tradingActivity`) only documents `limit`/`threshold` params — no 
+  offset/cursor confirmed. Treat this as a hard ceiling. Do not claim 
+  deeper reach is possible here unless a pagination parameter has been 
+  separately confirmed via live adapter recon (a distinct, higher-risk 
+  task — see note below) and wired into the adapter; the skill itself 
+  cannot manufacture pagination that doesn't exist.
+
+**Cost control (mandatory, not optional):**
+- Never dump raw JSON/YAML pulls directly into the conversation. Redirect 
+  full pulls to a scratch file (session tmp dir), then grep/jq for 
+  ticker/CA/keyword hits before surfacing anything — full data stays on 
+  disk, only matches + counts enter context.
+- State the exact time range actually covered and the number of calls 
+  used in the output, same as the existing "state which lists were 
+  checked" requirement above — this is how the user verifies depth was 
+  real, not assumed.
+- Never parallelize deep pulls against `opencli` (live logged-in browser 
+  session) — serialize them to avoid rate-limit/bot-detection risk on the 
+  underlying site.
+
+**Note on fomo's hard ceiling specifically:** going beyond it would 
+require discovering the feed's real pagination parameter by recording 
+live network traffic while scrolling the Alerts feed in the user's actual 
+logged-in browser tab (the same recon method used to originally build 
+this adapter), then wiring it into `alerts.js`. That is a live-session 
+adapter-code change, not a skill-doc change — requires explicit user 
+go-ahead before driving their real browser session, and a re-run of the 
+click/selector safety audit on the modified adapter per CLAUDE.md's FOMO 
+ADAPTER guardrail. Do not attempt it as part of a routine deep-history 
+scan.
+
 ## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
 `opencli fomo alerts --min-size 100` — pull recent buy activity from 
 traders you follow (test this threshold against real volume before 
