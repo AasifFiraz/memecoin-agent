@@ -4,7 +4,14 @@
 
 - `fomo-alerts-poll.sh` — polls fomo.family's Alerts feed once, dedupes into
   `logs/fomo-alerts-history.jsonl`. Space calls 10s+ apart. Standalone, safe
-  to run manually anytime.
+  to run manually anytime. Flags possible coverage gaps: `--limit 50` is a
+  hard cap with no working pagination trigger (see
+  `~/.opencli/sites/fomo/notes.md`) — if a poll's raw batch comes back at
+  exactly 50, some items beyond the cap may have been missed this cycle.
+  Logged to `logs/fomo-coverage-gaps.log` and noted in the poll's own
+  summary line. Real baseline measured 2026-07-12: busiest 20min window
+  observed all day was 17/50 items — this exists to catch the day that
+  assumption breaks, not because it's routinely happening.
 - `telegram-notify.sh` — sends a message to the configured Telegram chat.
   Reads credentials from `.env` (gitignored, never commit it).
 - `fomo-scout-cycle.sh` — one full cycle: poll -> cheap Haiku classification
