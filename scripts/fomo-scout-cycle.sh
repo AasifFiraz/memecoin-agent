@@ -101,6 +101,14 @@ MAX_DD_PER_CYCLE="${MAX_DD_PER_CYCLE:-5}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 DD_CONCURRENCY="${DD_CONCURRENCY:-3}"
 DD_MAX_RETRIES="${DD_MAX_RETRIES:-3}"
+# Net-buy-volume trigger threshold (2026-07-13, see Pass 1b below) — a
+# ticker needs at least this much NET buy volume (buys minus sells, not
+# gross) with zero thesis text to get queued for prefilter. Net, not
+# gross: a trader who bought then sold (wash activity, or a real exit)
+# nets toward zero or negative and should NOT read as a utility signal —
+# a sell can mean the holder thinks the project is dead or is just taking
+# profit, neither of which is a reason to promote the token.
+MIN_NET_BUY_USD="${MIN_NET_BUY_USD:-2000}"
 
 touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$DD_FAILURES_LOG" "$ERROR_LOG"
 
@@ -232,8 +240,25 @@ prefilter_cache_lookup() {
   jq -r --arg t "$ticker" --arg h "$hash" 'select(.ticker == $t and .commentHash == $h) | .verdict' "$PREFILTER_CACHE" 2>/dev/null | tail -1
 }
 
+# Account-lookup fallback (2026-07-13, real miss: $AgenC — two thesis
+# comments were pure hype ("Tetsuo's time to shine", "let me win ALONE?!"),
+# no embedded link, so the classifier never looked past the trader's
+# reaction and never saw AgenC's own account: verified, real shipped
+# Solana product, real GitHub org, tetsuo-backed. The judged surface was
+# wrong — a trader's hype level isn't a proxy for whether the project
+# itself is real. Fix: when a comment has no link and reads as pure hype,
+# let Haiku search for the project's own account before giving up.
+#
+# CRITICAL: search by contract address, never by ticker alone. Tickers get
+# reused by unrelated projects constantly — a ticker-only search can surface
+# a same-named but completely different token and produce a confidently
+# wrong verdict (worse than an honest "no"). A CA is close to unique per
+# network, so it's the only search key trusted here; the prompt requires
+# the found account to explicitly reference this exact CA (bio/pinned/recent
+# post) before its content counts for anything. No CA on the alert (rare) =
+# no fallback, stays with judging the text alone.
 has_utility_signal() {
-  local ticker="$1" comment="$2"
+  local ticker="$1" ca="$2" comment="$3"
   local comment_hash
   comment_hash=$(printf '%s' "$comment" | shasum -a 256 | cut -d' ' -f1)
 
@@ -245,11 +270,18 @@ has_utility_signal() {
     return 1
   fi
 
-  local classify_prompt="Classify this fomo.family trader thesis for token \$${ticker}: does it describe a real product, protocol, or technology with genuine utility signal, or is it meme/PnL/hype talk with no real substance?
+  local account_fallback=""
+  if [ -n "$ca" ]; then
+    account_fallback="
+
+If the text above has NO link and reads as pure hype/PnL talk with no product description, do not default to 'no' yet — first check whether the project itself is real. Run \`twitter search \"${ca}\"\` via Bash (the contract address is close to unique, unlike the ticker) and, if that surfaces nothing, try \`twitter search \"\$${ticker} ${ca}\"\` combined. Only trust an account if its bio, pinned tweet, or a recent post explicitly references this exact contract address (${ca}) or unambiguously the same product this alert describes — a same-named but unrelated project does NOT count, and do not search by ticker name alone (it is not unique and will misattribute a different token's legitimacy to this one). If no account can be tied to this specific CA, stay 'no' — do not guess."
+  fi
+
+  local classify_prompt="Classify this fomo.family trader thesis for token \$${ticker} (contract address: ${ca:-none provided}): does it describe a real product, protocol, or technology with genuine utility signal, or is it meme/PnL/hype talk with no real substance?
 
 Thesis text: \"${comment}\"
 
-If this text includes a link to a tweet and the caption alone is too thin to judge, run \`twitter tweet URL_OR_ID\` via Bash (agent-reach's twitter-cli backend, reads a single tweet including replies — see /Users/aasifnawaz/.claude/skills/agent-reach/references/social.md) to read the linked content before deciding. Do not judge on a thin caption alone if a link is present and unread — and do not attempt any other tool (e.g. a generic web fetch) for this, only the exact command above.
+If this text includes a link to a tweet and the caption alone is too thin to judge, run \`twitter tweet URL_OR_ID\` via Bash (agent-reach's twitter-cli backend, reads a single tweet including replies — see /Users/aasifnawaz/.claude/skills/agent-reach/references/social.md) to read the linked content before deciding. Do not judge on a thin caption alone if a link is present and unread — and do not attempt any other tool (e.g. a generic web fetch) for this, only the exact command above.${account_fallback}
 
 End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNAL: no'"
 
@@ -302,7 +334,7 @@ while IFS= read -r item; do
     continue
   fi
 
-  if ! has_utility_signal "$ticker" "$comment"; then
+  if ! has_utility_signal "$ticker" "$ca" "$comment"; then
     continue
   fi
 
@@ -319,6 +351,95 @@ while IFS= read -r item; do
   Q_KEY[$queued]="$key"
   queued=$((queued + 1))
 done < <(echo "$candidates")
+
+# Pass 1b: net-buy-volume trigger (2026-07-13) — real miss: $AgenC had real
+# dollar buys ($995, $1364, $2027) in the fomo feed but zero thesis text
+# with substance, so it never even reached the loop above (candidates is
+# filtered to type=="thesis" only; swap_buy/swap_sell carry no text and are
+# invisible to prefilter entirely). Real capital committed is itself a
+# signal worth a cheap Haiku look, even with no written thesis.
+#
+# NET, not gross: sum(buys) - sum(sells) per key, over the same alerts
+# window already pruned to RETENTION_DAYS above. A trader who bought then
+# sold nets toward zero regardless of gross volume — that's wash activity
+# or a real exit, not conviction, and must not trigger this path. Only
+# keys with NO thesis-type entry at all are considered here (a key that
+# already had a thesis went through Pass 1 above, including the CA-search
+# fallback in has_utility_signal — this pass exists only to catch pure-
+# swap activity Pass 1 never sees).
+#
+# Synthetic comment text is used for the Haiku call since there's no real
+# thesis to classify — has_utility_signal's account-lookup fallback (CA
+# search) is what actually does the work here, not the placeholder text
+# itself. Cache key is a fixed hash per ticker+key (not the dollar amount,
+# which changes every cycle) so a given token is only ever sent through
+# this path once, not re-spent as its volume grows.
+volume_candidates=$(jq -s --argjson min "$MIN_NET_BUY_USD" '
+  group_by(.tokenAddress // .ticker) |
+  map({
+    ticker: .[0].ticker,
+    ca: (.[0].tokenAddress // ""),
+    hasThesis: (any(.[]; .type == "thesis" and ((.comment // "") != ""))),
+    net: ((map(select(.type == "swap_buy") | .usdAmount) | add // 0) - (map(select(.type == "swap_sell") | .usdAmount) | add // 0))
+  }) |
+  map(select(.hasThesis == false and .net >= $min)) |
+  .[]
+' "$ALERTS_LOG" 2>/dev/null || true)
+
+while IFS= read -r item; do
+  [ -z "$item" ] && continue
+  ticker=$(jq -r '.ticker // "unknown"' <<< "$item")
+  ca=$(jq -r '.ca // ""' <<< "$item")
+  net=$(jq -r '.net' <<< "$item")
+  key="${ca:-${ticker}|robinhood}"
+
+  if already_evaluated "$key"; then
+    continue
+  fi
+
+  dd_fail_count=$(dd_failure_count "$key")
+  if [ "$dd_fail_count" -ge "$DD_MAX_RETRIES" ]; then
+    continue
+  fi
+
+  synthetic_comment="No written trader thesis found for \$${ticker} (CA: ${ca:-unknown}). Net buy volume of \$${net} across fomo alert trades in the last ${RETENTION_DAYS}d with no matching sell activity — evaluate based on the project's own on-chain/X footprint, not this placeholder text."
+  # Fixed hash (not shasum of the dollar-amount-bearing synthetic text
+  # above) so this path fires at most once per key regardless of how the
+  # net figure changes cycle to cycle.
+  volume_hash=$(printf 'volume-trigger:%s' "$key" | shasum -a 256 | cut -d' ' -f1)
+  cached=$(prefilter_cache_lookup "$ticker" "$volume_hash")
+  if [ "$cached" = "no" ]; then
+    continue
+  elif [ "$cached" != "yes" ]; then
+    account_check="
+
+No trader thesis text exists for this token — the only signal is \$${net} of net buy volume (buys minus sells) with no matching sell activity in the fomo alerts feed. Run \`twitter search \"${ca}\"\` via Bash to check whether this contract address belongs to a real project (bio/pinned/recent post must explicitly reference this exact CA, ${ca} — do not search by ticker name alone, it is not unique). If no account can be tied to this specific CA, stay 'no'.
+
+End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNAL: no'"
+    out=$(claude -p "Classify token \$${ticker} (contract address: ${ca:-none provided}) for genuine utility signal.${account_check}" --model claude-haiku-4-5-20251001 --allowedTools "Bash Skill" </dev/null 2>> "$ERROR_LOG") || out=""
+    if grep -q '^UTILITY_SIGNAL: yes' <<< "$out"; then
+      cached="yes"
+    else
+      cached="no"
+    fi
+    jq -cn --arg t "$ticker" --arg h "$volume_hash" --arg v "$cached" --arg ts "$(date -u +%FT%TZ)" \
+      '{ticker: $t, commentHash: $h, verdict: $v, classifiedAt: $ts}' >> "$PREFILTER_CACHE"
+  fi
+  [ "$cached" = "yes" ] || continue
+
+  if [ "$queued" -ge "$MAX_DD_PER_CYCLE" ]; then
+    echo "[$(date -u +%FT%TZ)] Cap hit (${MAX_DD_PER_CYCLE}/cycle) — deferring ${ticker} (volume-trigger) to next cycle" >> "$ERROR_LOG"
+    continue
+  fi
+
+  echo "[$(date -u +%FT%TZ)] Queuing ${ticker} (${key}) via net-buy-volume trigger (\$${net} net, no thesis text)" >> "$ERROR_LOG"
+  Q_TICKER[$queued]="$ticker"
+  Q_CA[$queued]="$ca"
+  Q_COMMENT[$queued]="$synthetic_comment"
+  Q_USERHANDLE[$queued]="unknown"
+  Q_KEY[$queued]="$key"
+  queued=$((queued + 1))
+done < <(echo "$volume_candidates" | jq -c '.' 2>/dev/null)
 
 # Pass 2: full-DD, batched in the background at DD_CONCURRENCY at a time.
 # Each job writes its full stdout to its own temp file and its exit code to
