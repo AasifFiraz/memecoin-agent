@@ -25,7 +25,19 @@
     so. No known mitigation; the user's own live-UI observation is
     currently the only way this gets caught.
 - `telegram-notify.sh` — sends a message to the configured Telegram chat.
-  Reads credentials from `.env` (gitignored, never commit it).
+  Reads credentials from `.env` (gitignored, never commit it). Uses
+  `parse_mode=Markdown` (legacy) — dynamic content interpolated into a
+  message by callers must be escaped first (see `md_escape()` in
+  `fomo-scout-cycle.sh`) or a single unmatched `_`/`*`/`` ` ``/`[` in real
+  research text silently fails the *entire* message with a generic
+  "can't find end of the entity" API error. Confirmed happening in
+  production 2026-07-13: `$uhood`'s failReason contained `is_scam:false`
+  (one lone underscore) — the research had already succeeded and was
+  correctly in the ledger/scouting-history, only the notification was lost.
+  Easy to mistake for "nothing found" when it's actually "found but never
+  told you." Fixed in `fomo-scout-cycle.sh`, verified by resending the
+  exact real text that failed in production, now escaped, confirmed
+  delivered.
 - `fomo-scout-cycle.sh` — one full cycle: poll -> cheap Haiku classification
   pre-filter -> gated full DD via `claude -p` (Sonnet, capped at
   `MAX_DD_PER_CYCLE`, default 5) -> on PASS *or soft-FAIL*, appends to
