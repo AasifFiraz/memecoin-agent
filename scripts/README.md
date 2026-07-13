@@ -124,7 +124,7 @@
   over the prefilter (Haiku, single classification) — the report leads with
   that split. Run anytime: `./scripts/fomo-cost-report.sh`.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
-  every 20 minutes. **Not active by default** — see below.
+  every 15 minutes. **Not active by default** — see below.
 - `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00
   local time) to manually re-verify one automated result against a live
   token-scout/deep-tech-scout pass. Picks a real, specific ticker from the
