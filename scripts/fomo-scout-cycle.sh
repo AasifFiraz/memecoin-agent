@@ -196,6 +196,20 @@ dd_failure_count() {
   jq -c --arg k "$key" 'select((.key | ascii_downcase) == ($k | ascii_downcase))' "$DD_FAILURES_LOG" 2>/dev/null | wc -l | tr -d ' '
 }
 
+# Telegram Markdown escaping (2026-07-13, real bug found in production): the
+# Telegram bot uses parse_mode=Markdown (legacy), which treats _, *, `, [ as
+# formatting delimiters. Real research text can easily contain a single
+# unmatched one — $uhood's failReason included "is_scam:false", one lone
+# underscore — and Telegram's parser then fails the ENTIRE message with a
+# generic "can't find end of the entity" error. The research had already
+# succeeded and was correctly written to the ledger/scouting-history; only
+# the notification was silently lost, easy to mistake for "nothing found."
+# Escape backslash first, then the four delimiter chars, so a literal
+# backslash already in the text doesn't get double-escaped.
+md_escape() {
+  sed -e 's/\\/\\\\/g' -e 's/_/\\_/g' -e 's/\*/\\*/g' -e 's/`/\\`/g' -e 's/\[/\\[/g' <<< "$1"
+}
+
 # Cheap Haiku pass, cached. Bash+Skill only (agent-reach's twitter-cli
 # backend can read an individual linked tweet directly — CLAUDE.md forbids
 # this unattended job from auto-invoking OpenCLI, which is
@@ -439,12 +453,15 @@ for ((i = 0; i < queued; i++)); do
     confidence=$(jq -r '.confidence // "n/a"' <<< "$result_line")
     thesis=$(jq -r '.oneLineThesis // "no thesis"' <<< "$result_line")
     failReason=$(jq -r '.failReason // ""' <<< "$result_line")
-    tg_message="${tg_label}: \$${ticker}
+    md_ticker=$(md_escape "$ticker")
+    md_thesis=$(md_escape "$thesis")
+    md_failReason=$(md_escape "$failReason")
+    tg_message="${tg_label}: \$${md_ticker}
 Network: ${network} | Score: ${score} | Confidence: ${confidence}
-${thesis}"
+${md_thesis}"
     if [ "$status" = "FAIL" ]; then
       tg_message="${tg_message}
-Why it failed: ${failReason}"
+Why it failed: ${md_failReason}"
     fi
     tg_message="${tg_message}
 CA: \`${ca:-unknown}\`"
