@@ -57,6 +57,19 @@
     skips the Haiku call, but a genuinely different/more substantive thesis
     for the same ticker still gets evaluated fresh (deliberately not a
     permanent per-ticker blacklist).
+  - Richer Telegram messages (2026-07-13): the full-DD call already does
+    real research (GitHub, X, block-explorer checks) and already produces
+    that detail in its narrative output — previously only the one-line
+    thesis reached Telegram, the rest only ever landed in
+    `scouting-history.md`. Same call, zero added cost, just forwarding more
+    of what it already produced. `RESULT_JSON` now includes `keyEvidence`
+    (3-5 short, specific facts — real numbers/dates, not vague restatement)
+    formatted as a bullet list in the Telegram message. Each bullet goes
+    through `md_escape()` same as thesis/failReason. Message length is
+    safety-capped at 3800 chars (Telegram's hard limit is 4096) with a
+    "see scouting-history.md for full detail" note if truncated — verified
+    against real Telegram sends for both the normal-length and
+    truncated-oversized paths.
   - Prunes `logs/fomo-alerts-history.jsonl` and `logs/fomo-prefilter-cache.jsonl`
     each cycle to a `RETENTION_DAYS`-day window (default 30) — both are
     pure raw-poll/cache accumulation with no reason to grow forever.

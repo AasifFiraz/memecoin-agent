@@ -370,7 +370,9 @@ If the candidate FAILs, classify the failure severity:
 Omit failSeverity (use null) if exclusionStatus is PASS.
 
 After your normal narrative output, end with EXACTLY one line starting with 'RESULT_JSON: ' followed by a single-line JSON object with this schema (use null where genuinely unverifiable, never guess):
-{\"ticker\":\"...\",\"tokenAddress\":\"...\",\"network\":\"...\",\"exclusionStatus\":\"PASS or FAIL\",\"failReason\":\"...\",\"failSeverity\":\"hard or soft or null\",\"overallScore\":number or null,\"confidence\":\"Strong or Emerging or Speculative or null\",\"oneLineThesis\":\"...\"}"
+{\"ticker\":\"...\",\"tokenAddress\":\"...\",\"network\":\"...\",\"exclusionStatus\":\"PASS or FAIL\",\"failReason\":\"...\",\"failSeverity\":\"hard or soft or null\",\"overallScore\":number or null,\"confidence\":\"Strong or Emerging or Speculative or null\",\"oneLineThesis\":\"...\",\"keyEvidence\":[\"...\",\"...\"]}
+
+keyEvidence: 3-5 short strings (each under ~100 chars), the SPECIFIC facts that actually drove this verdict — not a restatement of the thesis. Pull from your own research: GitHub commit recency/count if checked, X account age/activity if checked, the actual contract-check result (mint/renounce status, holder concentration, verification-tool response), and any other concrete evidence that was decision-relevant. Cite real numbers/dates where you have them (\"GitHub: 12 commits, last 2026-07-10\" not \"GitHub looks active\"). Skip a dimension entirely rather than padding with a vague filler bullet if you have nothing concrete to report on it."
 
   echo "[$(date -u +%FT%TZ)] Running full DD on ${ticker} (${key}) [parallel batch, slot ${i}]" >> "$ERROR_LOG"
 
@@ -456,6 +458,21 @@ for ((i = 0; i < queued; i++)); do
     md_ticker=$(md_escape "$ticker")
     md_thesis=$(md_escape "$thesis")
     md_failReason=$(md_escape "$failReason")
+
+    # keyEvidence (2026-07-13): the full-DD call already does real research
+    # (GitHub, X, block-explorer checks) and already produces this detail in
+    # its narrative output — previously that detail only ever reached
+    # scouting-history.md, Telegram got just the one-line thesis. Same call,
+    # same cost, just forwarding more of what it already produced. Each
+    # bullet through md_escape() same as thesis/failReason above — this is
+    # exactly the class of dynamic text that broke delivery before.
+    evidence_block=""
+    while IFS= read -r ev; do
+      [ -z "$ev" ] && continue
+      evidence_block="${evidence_block}
+• $(md_escape "$ev")"
+    done < <(jq -r '.keyEvidence // [] | .[]' <<< "$result_line" 2>/dev/null)
+
     tg_message="${tg_label}: \$${md_ticker}
 Network: ${network} | Score: ${score} | Confidence: ${confidence}
 ${md_thesis}"
@@ -463,8 +480,23 @@ ${md_thesis}"
       tg_message="${tg_message}
 Why it failed: ${md_failReason}"
     fi
+    if [ -n "$evidence_block" ]; then
+      tg_message="${tg_message}
+
+Key evidence:${evidence_block}"
+    fi
     tg_message="${tg_message}
 CA: \`${ca:-unknown}\`"
+
+    # Telegram hard-caps messages at 4096 chars — safety truncate well below
+    # that (3800, leaving real margin) rather than let a send fail outright
+    # on an unusually verbose response. Truncating mid-evidence-block is
+    # still useful (partial detail beats none); scouting-history.md always
+    # has the untruncated full narrative regardless.
+    if [ "${#tg_message}" -gt 3800 ]; then
+      tg_message="${tg_message:0:3800}
+…(truncated — full detail in scouting-history.md)"
+    fi
 
     ./scripts/telegram-notify.sh "$tg_message" >> "$ERROR_LOG" 2>&1 || echo "[$(date -u +%FT%TZ)] Telegram notify failed for ${ticker}" >> "$ERROR_LOG"
   fi
