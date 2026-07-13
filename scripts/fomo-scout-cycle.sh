@@ -191,6 +191,31 @@ already_evaluated() {
   jq -e --arg k "$key" 'select(((.tokenAddress // (.ticker + "|" + .network)) | ascii_downcase) == ($k | ascii_downcase))' "$CANDIDATES_LEDGER" > /dev/null 2>&1
 }
 
+# In-cycle dedup (2026-07-13, real bug: $CHIRPS ran full-DD twice in the
+# same cycle, same CA, same timestamp, two different parallel-batch slots —
+# real Sonnet spend wasted on an identical token). Root cause: a hot token
+# can get multiple distinct thesis alerts (different traders, different
+# tradeIds) inside one 20-min window — $CHIRPS had 7 across ~3hrs. Pass 1's
+# loop below only checks already_evaluated() (the persisted ledger), and
+# that ledger isn't written until Pass 3, AFTER all of this cycle's Pass 2
+# DD calls are already kicked off — so a second thesis for the same key
+# sails through unblocked and gets queued a second time. Checked here
+# instead: has this key already been added to this cycle's own queue.
+# Linear scan over Q_KEY, not a lookup table — bash 3.2 has no associative
+# arrays, and queued is capped at MAX_DD_PER_CYCLE (default 5), so this is
+# never more than a handful of string comparisons.
+already_queued_this_cycle() {
+  local key_lc
+  key_lc=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  local i
+  for ((i = 0; i < queued; i++)); do
+    if [ "$(printf '%s' "${Q_KEY[$i]}" | tr '[:upper:]' '[:lower:]')" = "$key_lc" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # Retry cap (2026-07-13, cost control): a full-DD call that errors or
 # returns unparseable output was previously never written to the ledger, so
 # it retried every single cycle forever with no limit — real Sonnet spend on
@@ -320,6 +345,15 @@ while IFS= read -r item; do
     continue
   fi
 
+  # Checked before the retry-cap/Haiku work below too — no point spending
+  # even a cheap Haiku call on a key this cycle's own queue already has
+  # covered. See already_queued_this_cycle() above for why this can't just
+  # be folded into already_evaluated().
+  if already_queued_this_cycle "$key"; then
+    echo "[$(date -u +%FT%TZ)] Skipping duplicate ${ticker} (${key}) — already queued this cycle from another alert" >> "$ERROR_LOG"
+    continue
+  fi
+
   # Retry cap check before the (cheap but not free) Haiku prefilter call too
   # — no point spending even that on a key we're about to give up on anyway.
   # Giving up writes directly to CANDIDATES_LEDGER with a distinct
@@ -394,6 +428,14 @@ while IFS= read -r item; do
   key="${ca:-${ticker}|robinhood}"
 
   if already_evaluated "$key"; then
+    continue
+  fi
+
+  # Defense-in-depth: the jq group_by above already collapses this loop's
+  # own source data to one row per key, so this shouldn't fire in practice
+  # — kept for the same reason as the Pass 1 check above, cheap insurance
+  # against this key having already been queued by Pass 1 moments ago.
+  if already_queued_this_cycle "$key"; then
     continue
   fi
 
