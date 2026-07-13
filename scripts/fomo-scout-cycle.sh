@@ -94,13 +94,15 @@ trap 'rm -rf "$LOCK_DIR" "$TMP_DD_DIR"' EXIT
 ALERTS_LOG="logs/fomo-alerts-history.jsonl"
 CANDIDATES_LEDGER="logs/fomo-candidates.jsonl"
 PREFILTER_CACHE="logs/fomo-prefilter-cache.jsonl"
+DD_FAILURES_LOG="logs/fomo-dd-failures.jsonl"
 SCOUTING_HISTORY="logs/scouting-history.md"
 ERROR_LOG="logs/fomo-scout-errors.log"
 MAX_DD_PER_CYCLE="${MAX_DD_PER_CYCLE:-5}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 DD_CONCURRENCY="${DD_CONCURRENCY:-3}"
+DD_MAX_RETRIES="${DD_MAX_RETRIES:-3}"
 
-touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$ERROR_LOG"
+touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$DD_FAILURES_LOG" "$ERROR_LOG"
 
 echo "[$(date -u +%FT%TZ)] Cycle start" >> "$ERROR_LOG"
 
@@ -141,6 +143,23 @@ if [ -s "$PREFILTER_CACHE" ]; then
   fi
 fi
 
+# 1d. Same pruning, same reasoning, applied to the DD-failure tracker (below)
+#     — once a key gives up after DD_MAX_RETRIES it's written to the
+#     permanent ledger instead (which already_evaluated() checks), so old
+#     failure records past the retention window are pure bloat, not load-
+#     bearing state.
+if [ -s "$DD_FAILURES_LOG" ]; then
+  cutoff=$(date -u -v-"${RETENTION_DAYS}"d +%Y-%m-%dT%H:%M:%SZ)
+  fail_before=$(wc -l < "$DD_FAILURES_LOG" | tr -d ' ')
+  tmp_fail="${DD_FAILURES_LOG}.tmp"
+  jq -c --arg cutoff "$cutoff" 'select(.failedAt >= $cutoff)' "$DD_FAILURES_LOG" > "$tmp_fail" && mv "$tmp_fail" "$DD_FAILURES_LOG"
+  fail_after=$(wc -l < "$DD_FAILURES_LOG" | tr -d ' ')
+  fail_pruned=$((fail_before - fail_after))
+  if [ "$fail_pruned" -gt 0 ]; then
+    echo "[$(date -u +%FT%TZ)] Pruned ${fail_pruned} entries older than ${RETENTION_DAYS}d from ${DD_FAILURES_LOG}" >> "$ERROR_LOG"
+  fi
+fi
+
 # 2. Cheap pre-filter — Haiku classification, not a keyword regex (see
 #    header note for why). Runs unrestricted on every new thesis-type item
 #    each cycle (no MAX_DD_PER_CYCLE cap here — that cap applies only to
@@ -162,6 +181,19 @@ already_evaluated() {
   # box has bash 3.2 by default (confirmed: "bad substitution" on ${x,,}).
   # Lowercase inside jq instead via ascii_downcase, applied to both sides.
   jq -e --arg k "$key" 'select(((.tokenAddress // (.ticker + "|" + .network)) | ascii_downcase) == ($k | ascii_downcase))' "$CANDIDATES_LEDGER" > /dev/null 2>&1
+}
+
+# Retry cap (2026-07-13, cost control): a full-DD call that errors or
+# returns unparseable output was previously never written to the ledger, so
+# it retried every single cycle forever with no limit — real Sonnet spend on
+# a candidate that may be permanently, deterministically broken (a bad
+# prompt edge case, a tool error specific to that data), not a transient
+# blip. Counts failed attempts recorded in DD_FAILURES_LOG (case-insensitive
+# key match, same reasoning as already_evaluated above); once a key hits
+# DD_MAX_RETRIES, the collection loop below gives up on it permanently.
+dd_failure_count() {
+  local key="$1"
+  jq -c --arg k "$key" 'select((.key | ascii_downcase) == ($k | ascii_downcase))' "$DD_FAILURES_LOG" 2>/dev/null | wc -l | tr -d ' '
 }
 
 # Cheap Haiku pass, cached. Bash+Skill only (agent-reach's twitter-cli
@@ -239,6 +271,20 @@ while IFS= read -r item; do
   key="${ca:-${ticker}|robinhood}"
 
   if already_evaluated "$key"; then
+    continue
+  fi
+
+  # Retry cap check before the (cheap but not free) Haiku prefilter call too
+  # — no point spending even that on a key we're about to give up on anyway.
+  # Giving up writes directly to CANDIDATES_LEDGER with a distinct
+  # UNRESOLVED status (not PASS/FAIL — this was never actually evaluated,
+  # it's a tooling failure, not a verdict on the token) so already_evaluated
+  # catches it immediately on every future cycle, no further retries ever.
+  dd_fail_count=$(dd_failure_count "$key")
+  if [ "$dd_fail_count" -ge "$DD_MAX_RETRIES" ]; then
+    echo "[$(date -u +%FT%TZ)] Giving up on ${ticker} (${key}) after ${dd_fail_count} failed full-DD attempts — marking UNRESOLVED, no further retries" >> "$ERROR_LOG"
+    jq -cn --arg t "$ticker" --arg ca "$ca" --arg ts "$(date -u +%FT%TZ)" --arg n "$dd_fail_count" \
+      '{ticker: $t, tokenAddress: (if $ca == "" then null else $ca end), network: "robinhood", exclusionStatus: "UNRESOLVED", failReason: ("claude -p failed or returned unparseable output on " + $n + " attempts — not a verdict on the token, a tooling failure"), failSeverity: null, overallScore: null, confidence: null, oneLineThesis: null, evaluatedAt: $ts, source: "fomo-alerts-poll", technicalFailure: true}' >> "$CANDIDATES_LEDGER"
     continue
   fi
 
@@ -350,6 +396,8 @@ for ((i = 0; i < queued; i++)); do
 
   if [ ! -f "$exit_file" ] || [ "$(cat "$exit_file")" != "0" ]; then
     echo "[$(date -u +%FT%TZ)] claude -p failed or timed out for ${ticker}" >> "$ERROR_LOG"
+    jq -cn --arg k "$key" --arg t "$ticker" --arg ts "$(date -u +%FT%TZ)" --arg reason "claude_p_nonzero_exit_or_timeout" \
+      '{key: $k, ticker: $t, failedAt: $ts, reason: $reason}' >> "$DD_FAILURES_LOG"
     continue
   fi
 
@@ -357,8 +405,10 @@ for ((i = 0; i < queued; i++)); do
   result_line=$(grep '^RESULT_JSON: ' <<< "$full_output" | tail -1 | sed 's/^RESULT_JSON: //')
 
   if [ -z "$result_line" ] || ! jq -e . <<< "$result_line" > /dev/null 2>&1; then
-    echo "[$(date -u +%FT%TZ)] Unparseable RESULT_JSON for ${ticker} — logged raw output, not counted as evaluated (will retry next cycle)" >> "$ERROR_LOG"
+    echo "[$(date -u +%FT%TZ)] Unparseable RESULT_JSON for ${ticker} — logged raw output (will retry until DD_MAX_RETRIES, then give up permanently)" >> "$ERROR_LOG"
     echo "$full_output" >> "$ERROR_LOG"
+    jq -cn --arg k "$key" --arg t "$ticker" --arg ts "$(date -u +%FT%TZ)" --arg reason "unparseable_result_json" \
+      '{key: $k, ticker: $t, failedAt: $ts, reason: $reason}' >> "$DD_FAILURES_LOG"
     continue
   fi
 
