@@ -78,6 +78,26 @@
     correct 1:1 result-to-ticker mapping under concurrency, zero corrupted/
     interleaved output lines, and clean failure isolation (one failing
     candidate doesn't affect the others or crash the cycle).
+  - Retry cap (2026-07-13, cost control): a full-DD call that errors or
+    returns unparseable output used to be retried every single cycle
+    forever with no limit — real Sonnet spend on a candidate that might be
+    permanently broken (not a transient blip). Each failed attempt is now
+    recorded in `logs/fomo-dd-failures.jsonl`; after `DD_MAX_RETRIES`
+    (default 3, env-overridable) failed attempts for the same key, the
+    candidate is written to `fomo-candidates.jsonl` with a distinct
+    `UNRESOLVED` status (not PASS/FAIL — this was never actually evaluated,
+    it's a tooling failure, not a verdict) so `already_evaluated()` blocks
+    all future retries permanently. Never surfaces to Telegram/
+    scouting-history (only PASS or soft-FAIL do). Verified with a clean
+    controlled test: exactly 3 real attempts, then permanently blocked, zero
+    Telegram noise, zero further growth.
+- `fomo-cost-report.sh` — on-demand cost/volume summary. Counts API calls
+  (not exact $ — `claude -p`'s current invocation doesn't request
+  structured cost telemetry), broken down by today/7d/all-time and by
+  outcome (PASS/soft-FAIL/hard-FAIL/UNRESOLVED). Full-DD (Sonnet, real
+  multi-tool-call research) is the dominant cost driver by a wide margin
+  over the prefilter (Haiku, single classification) — the report leads with
+  that split. Run anytime: `./scripts/fomo-cost-report.sh`.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 20 minutes. **Not active by default** — see below.
 - `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00
