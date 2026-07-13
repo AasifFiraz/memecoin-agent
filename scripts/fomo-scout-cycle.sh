@@ -148,9 +148,20 @@ fi
 #    to judge; swap_buy/swap_sell carry no description and are skipped here
 #    (not logged to the ledger, so a later thesis for the same ticker isn't
 #    blocked).
+# Case-insensitive comparison (2026-07-12, real bug: $COMPUTE ran full-DD
+# twice — fomo's alert API returns tokenAddress lowercase, but the full-DD
+# sub-invocation's own contract research returned the EIP-55 checksummed
+# mixed-case form in its RESULT_JSON, and the exact-string match here didn't
+# recognize them as the same address). Addresses are case-insensitive at the
+# protocol level; ascii_downcase both sides so a mismatched-case ledger
+# entry (like the one $COMPUTE already has) still matches going forward, not
+# just newly-written ones.
 already_evaluated() {
   local key="$1"
-  jq -e --arg k "$key" 'select((.tokenAddress // (.ticker + "|" + .network)) == $k)' "$CANDIDATES_LEDGER" > /dev/null 2>&1
+  # ${key,,} would be the obvious lowercase, but that's bash 4+ only — this
+  # box has bash 3.2 by default (confirmed: "bad substitution" on ${x,,}).
+  # Lowercase inside jq instead via ascii_downcase, applied to both sides.
+  jq -e --arg k "$key" 'select(((.tokenAddress // (.ticker + "|" + .network)) | ascii_downcase) == ($k | ascii_downcase))' "$CANDIDATES_LEDGER" > /dev/null 2>&1
 }
 
 # Cheap Haiku pass, cached. Bash+Skill only (agent-reach's twitter-cli
