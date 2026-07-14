@@ -1,54 +1,202 @@
 #!/usr/bin/env bash
-# Polls fomo.family's Alerts feed (opencli fomo alerts) and accumulates new,
-# deduped items into a local JSONL log — builds depth over time via repeated
-# polling since the feed itself has no working pagination trigger (see
-# ~/.opencli/sites/fomo/notes.md, 2026-07-12 entry).
+# Polls fomo.family's Alerts feed via a persistent, never-reloaded bound
+# browser tab (opencli session "fomo") instead of a fresh REST snapshot per
+# call.
 #
-# Space calls out (~10s+ apart) — back-to-back invocations with no gap fail
-# with a network-capture timeout (each call opens its own tab/navigation via
-# the adapter's mount-race technique; racing two in a row against each other
-# doesn't work). Confirmed 2026-07-12: 0s gap failed, 10s gap succeeded.
+# Why this replaced the old REST-intercept approach (2026-07-14): the old
+# script did a hard `page.goto` reload every call (see git history). A hard
+# reload is confirmed (~/.opencli/sites/fomo/notes.md, 2026-07-12 entries)
+# to sometimes get a backend snapshot that silently omits real, recent
+# items -- 3 independent CLI pulls minutes apart all missed the same 2 real
+# trades, ruled out size-filter and pagination-cap explanations. The user
+# independently reproduced the same class of loss by watching a token
+# vanish from the live UI on a manual page refresh -- strong evidence the
+# loss is tied to *reloading*, not to polling frequency or feed volume.
 #
-# Burst/coverage-gap detection (2026-07-12): --limit 50 is a hard client-side
-# cap on the API call below. If the raw batch comes back at exactly 50, the
-# feed had at least that many qualifying items and we can't tell if there
-# were more beyond the cap — a real chance some got evicted before this poll
-# ever saw them (no pagination trigger exists to page past this, see
-# ~/.opencli/sites/fomo/notes.md). Getting fewer than 50 back means we
-# genuinely got everything currently available, no ambiguity. Real measured
-# baseline 2026-07-12: busiest observed 20min window all day was 17 items
-# (34% of cap) — this flag exists to catch the day that assumption breaks,
-# not because it's already happening.
+# Fix validated live before building this (2026-07-14): bound a tab, left
+# it untouched (no scroll/reload/interaction) for 10 minutes, snapshotted
+# the DOM before and after. Result: 51 -> 58 alert rows, zero drops, 5
+# genuinely new trades appeared at the top on their own. Confirms both (a)
+# the app itself keeps accumulating new alerts into an idle tab without any
+# interaction, and (b) a fresh, independent `opencli browser fomo eval` call
+# reliably reads that accumulated state -- session binding is owned by the
+# always-on browser extension, not per-process state (no session file found
+# on disk; a brand-new process resolved the same bound tab with no rebind).
+#
+# Side benefit: the old "hit the 50-item cap, may have missed items beyond
+# it" coverage-gap risk (see prior COVERAGE_GAP_LOG logic, removed here) no
+# longer applies -- there is no per-call cap in this model, the DOM holds
+# everything accumulated since the tab was last bound.
+#
+# Known limitation, accepted for now (2026-07-14, see logs/feedback-log.md):
+# if the Mac sleeps for a long stretch, the browser extension's live
+# connection can drop and the bound tab goes stale. Handled below via a
+# liveness check + auto-rebind, and treated as a soft-fail (log, skip this
+# poll, exit 0) rather than crashing the whole scouting cycle -- same
+# fail-soft posture as the retry-cap/UNRESOLVED handling in
+# fomo-scout-cycle.sh. Temporary in practice: this pipeline's next step is
+# moving to an always-on cloud host, which removes the sleep risk entirely.
 set -euo pipefail
 
 LOG_FILE="${FOMO_ALERTS_LOG:-logs/fomo-alerts-history.jsonl}"
-COVERAGE_GAP_LOG="${FOMO_COVERAGE_GAP_LOG:-logs/fomo-coverage-gaps.log}"
-MIN_SIZE="${1:-100}"
-API_LIMIT=50
+SESSION="${FOMO_BROWSER_SESSION:-fomo}"
 
 mkdir -p "$(dirname "$LOG_FILE")"
-touch "$LOG_FILE" "$COVERAGE_GAP_LOG"
+touch "$LOG_FILE"
 
-existing_keys=$(jq -r 'select(._dedupeKey != null) | ._dedupeKey' "$LOG_FILE" 2>/dev/null | sort -u || true)
-
-new_batch=$(opencli fomo alerts --min-size "$MIN_SIZE" --limit "$API_LIMIT" -f json)
-batch_size=$(jq 'length' <<< "$new_batch")
-coverage_gap_note=""
-if [ "$batch_size" -eq "$API_LIMIT" ]; then
-  coverage_gap_note=" [POSSIBLE COVERAGE GAP: batch hit the ${API_LIMIT}-item cap exactly, may have missed items beyond it]"
-  echo "[$(date -u +%FT%TZ)] Batch hit ${API_LIMIT}-item cap exactly — possible missed items beyond the cap this poll" >> "$COVERAGE_GAP_LOG"
+# Liveness + auto-rebind. A stale/missing session must not take down the
+# whole cycle (fomo-scout-cycle.sh calls this under `set -euo pipefail` with
+# no error handling of its own around this call) -- log clearly and exit 0
+# with zero new items instead.
+if ! opencli browser "$SESSION" eval "1" > /dev/null 2>&1; then
+  if ! opencli browser "$SESSION" bind > /dev/null 2>&1; then
+    echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: no bindable '${SESSION}' tab found (browser closed, tab closed, or Mac was asleep) -- skipping this poll, 0 new items" >&2
+    echo "Polled fomo alerts: +0 new (session unavailable, see stderr) -> ${LOG_FILE}"
+    exit 0
+  fi
+  echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: session was stale, re-bound to current tab" >&2
 fi
+
+# Scope to the Alerts sidebar by anchoring on the fixed 'Traders' label
+# (unique to this panel -- same known-text anchoring technique used to fix
+# a real footer-widget false-positive when this adapter was first built,
+# see notes.md 2026-07-11/12 entries), 6 levels up to the panel container
+# (verified 2026-07-14 against the live DOM). Each row's `tradeId` comes
+# from a real UUID embedded in the row's own href query param -- confirmed
+# live, a far more reliable identity key than hashing the display text
+# (which changes every poll as the "Xm ago" label ticks upward for the SAME
+# underlying event -- two rows with identical trader/ticker/amount but
+# different tradeIds are genuinely different trades, not a dedup bug).
+RAW=$(opencli browser "$SESSION" eval "(() => {
+  const traders = Array.from(document.querySelectorAll('*')).find(el => el.children.length === 0 && el.textContent.trim() === 'Traders');
+  if (!traders) return [];
+  let c = traders;
+  for (let i = 0; i < 6; i++) { c = c.parentElement; if (!c) return []; }
+  const links = Array.from(c.querySelectorAll('a[href*=\"/tokens/robinhood/\"], a[href*=\"/tokens/solana/\"]'));
+  return links.map(l => {
+    const href = l.getAttribute('href') || '';
+    const url = new URL(href, 'https://fomo.family');
+    const parts = url.pathname.split('/').filter(Boolean);
+    return {
+      tradeId: url.searchParams.get('tradeId'),
+      network: parts[1] || null,
+      tokenAddress: parts[2] || null,
+      rowText: l.parentElement.textContent.trim()
+    };
+  });
+})()" 2>/dev/null) || RAW="[]"
+
+if ! jq -e . <<< "$RAW" > /dev/null 2>&1; then
+  echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: eval returned unparseable output -- skipping this poll" >&2
+  echo "Polled fomo alerts: +0 new (parse error) -> ${LOG_FILE}"
+  exit 0
+fi
+
+# K/M/B-suffixed dollar strings ("1.3K", "2.8M") -> plain numbers, since
+# downstream (fomo-scout-cycle.sh Pass 1b) sums .usdAmount arithmetically.
+parse_usd() {
+  local raw="${1//,/}" num suffix
+  if [[ "$raw" =~ ^([0-9.]+)([KMB]?)$ ]]; then
+    num="${BASH_REMATCH[1]}"; suffix="${BASH_REMATCH[2]}"
+    case "$suffix" in
+      K) awk -v n="$num" 'BEGIN{printf "%.2f", n*1000}' ;;
+      M) awk -v n="$num" 'BEGIN{printf "%.2f", n*1000000}' ;;
+      B) awk -v n="$num" 'BEGIN{printf "%.2f", n*1000000000}' ;;
+      *) echo "$num" ;;
+    esac
+  else
+    echo "0"
+  fi
+}
+
+existing_ids=$(jq -r 'select(.tradeId != null) | .tradeId' "$LOG_FILE" 2>/dev/null | sort -u || true)
 added=0
+now_ts="$(date -u +%FT%TZ)"
 
 while IFS= read -r item; do
   [ -z "$item" ] && continue
-  key=$(jq -r '(.tradeId // "null") + "|" + (.type // "null") + "|" + (.createdAt // "null")' <<< "$item")
-  if ! grep -qxF "$key" <<< "$existing_keys"; then
-    jq -c --arg k "$key" '. + {_dedupeKey: $k}' <<< "$item" >> "$LOG_FILE"
-    existing_keys="${existing_keys}"$'\n'"$key"
-    added=$((added + 1))
+  tid=$(jq -r '.tradeId // empty' <<< "$item")
+  [ -z "$tid" ] && continue   # no tradeId = can't dedupe safely, skip rather than risk a duplicate entry
+
+  if grep -qxF "$tid" <<< "$existing_ids"; then
+    continue
   fi
-done < <(jq -c '.[]' <<< "$new_batch")
+
+  row=$(jq -r '.rowText' <<< "$item")
+
+  # Best-effort structured parse of the concatenated row text (no separators
+  # in the raw DOM text between trader/action/time/ticker/amount/MC). A
+  # multi-word ticker (e.g. "VIBE CAT") or a leading '?' glyph (an
+  # unverified-token icon's alt-text artifact, not part of the real ticker)
+  # are handled below; parse failures fall back to "unknown"/empty rather
+  # than dropping the item -- downstream reads free text anyway (Haiku
+  # prefilter, full-DD), so an imperfect parse degrades gracefully instead
+  # of losing the alert entirely.
+  #
+  # Known edge case, not fully solved (2026-07-14): a PnL-milestone-style
+  # card ("... is up +$31,111.68 ... since buy") contains the literal
+  # substring "buy" from unrelated phrasing and will misclassify as
+  # swap_buy here. Bounded impact (at most one redundant Haiku call per
+  # occurrence via the volume-trigger path in fomo-scout-cycle.sh), not
+  # revisited yet -- same class of accepted imprecision as other
+  # documented tradeoffs in this pipeline (e.g. x-list-triage.sh's
+  # ticker-frequency tradeoff).
+  # "is up ... since buy" PnL-milestone posts contain the literal substring
+  # "buy" from unrelated phrasing (not a real trade action) -- checked
+  # before the Buy/Sell keyword match below so they route to "unknown"
+  # instead of a false swap_buy classification (found live 2026-07-14
+  # testing this script: $CASHCAT/$PONS/$meow milestone posts all matched
+  # "buy" via "since buy" wording).
+  if grep -qi 'is up' <<< "$row" && grep -qi 'since buy' <<< "$row"; then
+    type="unknown"
+  elif grep -qi 'thesis' <<< "$row"; then
+    type="thesis"
+  elif grep -qi 'buy' <<< "$row"; then
+    type="swap_buy"
+  elif grep -qi 'sell' <<< "$row"; then
+    type="swap_sell"
+  else
+    type="unknown"
+  fi
+
+  userHandle=$(sed -E 's/(Buy|Sell|Thesis).*//' <<< "$row" | xargs 2>/dev/null || echo "unknown")
+  [ -z "$userHandle" ] && userHandle="unknown"
+
+  # Ticker sits between the action+elapsed-time marker (e.g. "Buy4m") and
+  # the '$' that opens the dollar amount -- anchoring there (not a generic
+  # "word before $" scan) is what keeps this from swallowing the handle and
+  # action words too, which the first version of this script did (caught in
+  # live testing 2026-07-14: "0xdetweilerBuy1mUP" instead of "UP").
+  ticker=$(sed -E 's/.*(Buy|Sell|Thesis)[0-9]+[smhd]([^$]*)\$.*/\2/' <<< "$row" | sed -E 's/^\?//' | xargs 2>/dev/null || echo "")
+  # Two row shapes don't match the pattern above at all (aggregated
+  # "N traders Buy $X 53m TICKER at ..." rows, where the $ amount comes
+  # BEFORE the elapsed time; and the PnL-milestone rows above) -- sed
+  # echoes the input unchanged when nothing matches, so a non-match must be
+  # detected explicitly (still contains '$', or implausibly long for a
+  # ticker) rather than trusted as a real value.
+  if [ -z "$ticker" ] || [[ "$ticker" == *'$'* ]] || [ "${#ticker}" -gt 24 ]; then
+    ticker="unknown"
+  fi
+
+  usd_raw=$(grep -oE '\$[0-9,.]+[KMB]?' <<< "$row" | head -1 | tr -d '$')
+  usd_num=$(parse_usd "${usd_raw:-0}")
+
+  network=$(jq -r '.network // "robinhood"' <<< "$item")
+  ca=$(jq -r '.tokenAddress // ""' <<< "$item")
+
+  entry=$(jq -cn \
+    --arg tid "$tid" --arg net "$network" --arg ca "$ca" \
+    --arg type "$type" --arg ticker "$ticker" --arg userHandle "$userHandle" \
+    --argjson usd "$usd_num" --arg row "$row" --arg ts "$now_ts" \
+    '{tradeId: $tid, network: $net, tokenAddress: (if $ca == "" then null else $ca end),
+      type: $type, ticker: $ticker,
+      comment: (if $type == "thesis" then $row else "" end),
+      userHandle: $userHandle, usdAmount: $usd, rawRowText: $row,
+      createdAt: $ts, polledAt: $ts, _dedupeKey: $tid}')
+  echo "$entry" >> "$LOG_FILE"
+  existing_ids="${existing_ids}"$'\n'"$tid"
+  added=$((added + 1))
+done < <(jq -c '.[]' <<< "$RAW")
 
 total=$(wc -l < "$LOG_FILE" | tr -d ' ')
-echo "Polled fomo alerts: +${added} new, ${total} total unique entries -> ${LOG_FILE}${coverage_gap_note}"
+echo "Polled fomo alerts (persistent-session mode): +${added} new, ${total} total unique entries -> ${LOG_FILE}"
