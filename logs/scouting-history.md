@@ -646,3 +646,162 @@ MC note: trader tweet 2026-05-19 stated "$CVT at 588k" — 2 months stale, self-
 
 **Overall ≈ 3.4/5. Confidence: Emerging — as a standalone project.** Legitimate, well-run team with real code and real accelerator backing — but **not a Robinhood-meta candidate**; only surfaced via an incidental mention. Worth remembering separately if an AI-agent-on-Solana meta ever gets scouted.
 
+## 2026-07-14 — Robinhood meta, deep-history scan, Tier 1 + Tier 2 X-lists
+
+**Coverage**: Deep-history mode. All 6 Tier 1 lists + all 5 Tier 2 lists pulled via `opencli twitter list-tweets --limit 2000` (11 calls, serialized, ~22,000 tweets total — 2000/2000 ceiling hit on every list, confirming 2000 is a real, reachable ceiling for this adapter, not just the prior session's untested guess). `scripts/x-list-triage.sh` reduced 1,080 unique tickers → 138 keyword-survivors (325 screened, logged to `logs/scouted-tickers-dismissed.jsonl`; 546 low-mention Tier-2 candidates deferred, not dismissed). Applied a robinhood-meta relevance filter on top (55 tickers). Bounded generic-search sweep (`"robinhood token sale live"`, `"robinhood auction live"`) surfaced nothing new beyond the lists except `$ROBINSON` (burner-wallet faucet farm, no product signal, not pursued) and already-known `$RobinFlow`. 16 fresh candidates (not already in this log) got full batched DD (4 parallel subagents, 4 candidates each): `$ARCHER $ARROW $BNKR $BUY $CORTEX $HD $RHM $SANA $SPARKLE $STAR $SWCH $UP $VAULT $VEX $VRTN $APIMART`. Already-DD'd survivors from prior sessions not re-run: `$NAVEN` (PASS, 07-12), `$VENA` (PASS low-confidence, 07-12), `$RAXOL` (FAIL-soft, 07-12), `$RPP402` (FAIL-soft, 07-12), `$ROBINFUN` (07-13), `$AssetH` (FAIL-soft, 07-12, user already invested/profitable). Excluded as established/majors, not early-stage, no DD run: `$TAO` (Bittensor), `$WLFI` (World Liberty Financial), `$USDY` (Ondo), `$SPYx` (Backed Finance) — all referenced only comparatively in tweets, not native early-stage Robinhood-meta tokens.
+
+### PASS — actionable
+| Token | Network | Meta Fit | Team Activity (code) | Social (X) | Product Substance | Stage | Leader Affil. | Overall | Status | Thesis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **$HD** (HoodDomains) | Robinhood Chain (override: ENS-equivalent naming layer, structurally necessary) | 5 | N/A — no GitHub found | 5 | 4 | 5 | 2 | **4.2** | PASS | ENS-style `.hood` naming layer for Robinhood Chain. Account 12 days old, shipping daily (163 domains minted, live product demos today). Contract verified: 2,192 holders, ~$245K MC (consistent with a 2-day-old tweet figure), no honeypot markers, organic-looking holder spread. Soft caveat: OpenSea-listing claim not independently confirmed (one user complaint it wasn't live yet, unanswered by team). |
+| **$VAULT** (VaultBags) | Solana | 5 | 4 — real GitHub (`lshades/vaultbags-skills`), commits from yesterday | 3 | 4 | 5 | 2 | **4.0** | PASS | Trading fees auto-buy RWA exposure (gold/S&P500/treasuries via $SPYx/$USDY) and distribute to holders. Mint + freeze authority **directly confirmed renounced via Solana RPC**. Still pre-graduation on pump.fun bonding curve — genuinely early. Soft caveat: hackathon-recognition claim overstated (dev's own tweet says still "eagerly waiting" on selection, not selected); holder concentration unverified (RPC rate-limited). |
+| **$SPARKLE** (Sparkleware) | Robinhood Chain / Virtuals (override: serves the large, real Aeon Framework ecosystem) | 5 | 2 — real GitHub but single-bot-contributor daily cache jobs, 3 stars | 4 | 3 | 4 | 4 — confirmed public shoutout from @aeonframework (151K followers) | **3.4** | PASS | Skill-discovery/composition registry ("App Store for Skills") for AI agents, built on the real (independently verified) Aeon Framework. Thin but real infra, not pure narrative — corroborated in Aeon's own monorepo docs. Confidence: Emerging. |
+| **$VRTN** (Vortano) | Robinhood Chain (override: Virtuals AgentTokenV4 deployment, direct technical link) | 4 | 4 — daily shipping (V2 AI-wallet + GPU/NPU marketplace) | 3 — unverified account, modest following | 4 | 2 — **already graduated with live Uniswap V2 LP + 692 holders, contradicting the seed data's "almost bonded" claim** | 3 | **3.3** | PASS (soft) | GPU/compute DePIN + AI wallet on Robinhood Chain. Real shipped product, but materially later-stage than initial signal suggested — re-stage as already-launched, not pre-launch, before sizing any entry. |
+| **$SWCH** (SwitchesBoard) | Solana | 3 | 2 — no repo found; concrete shipping posts (VS Code extension, staking, referrals) substitute partially | 3 | 4 | 4 | 1 | **3.1** | PASS, flagged | AI-inference request-routing exchange. Dev @Matthew_kor is a **real, checkable identity** (multi-project Web3 history, not anonymous) — strongest team-credibility finding of the batch. Two explicit caution flags: (1) heavy third-party promotional-swarm pattern around the ticker looks like coordinated shilling even though the founder's own account is legitimate; (2) name-collision risk with the established, unrelated $SWTCH Switchboard oracle protocol. |
+| **$APIMART** (API Mart) | Robinhood Chain (override: functioning non-speculative LLM-API-for-USDG marketplace) | 3 | 2 — no GitHub, product-update tweets only | 2 — real account but only 4 days old, too new to confirm durability | 4 | 5 — earliest of the batch, 332 holders | 1 | **2.9** | PASS (soft) | LLM API marketplace (350+ models) paid in $USDG on Robinhood Chain. Contract verified live with real tiered fee-discount tokenomics. Anonymous team is the main open gap — needs the user's own follow-up. |
+
+### Note only — not fresh picks
+- **$VEX** (Project:VEX, Virtuals/Robinhood Chain) — scores well (Meta 5, Product 4, Social 5, Leader 4 — confirmed Virtuals AgentTokenV4 + real KyberNetwork integration) but **already ran ~20-30x from launch to a self-reported $8.38M MC / 3,652 holders**. Past the "still early" window per the 50%-of-target rule of thumb. Useful as a bellwether reference for scoring other Virtuals-on-Robinhood-Chain candidates, not as a fresh entry.
+- **$SANA** (Sanafi Onchain, Solana) — legitimate, mature, 14-month-old product (money app + bot API, live CASHCAT integration, CoinGecko/Jupiter-listed) but Meta Fit only 2/5 (tenuous — the Robinhood-meta tie is a single incidental integration) and Stage 1/5 (too established). Not an early-stage Robinhood-meta candidate.
+
+### FAIL-soft — needs your own DD (per standing correction, not auto-excluded)
+- **$ARCHER** (@ArcherAutomates) — "tokenized robot fleet on Robinhood," GPU-routing partnership with "Gridlock." Thesis is plausible but **zero corroboration found** for the Gridlock partnership claim, team fully anonymous, X account brand-new (~1-2 weeks old).
+- **$STAR** (@Stargazer_did) — real, aged (Nov 2023) team with genuine conference/backer history (EthCC, Token2049, Microsoft for Startups), pivoted narrative to "first agentic intelligence layer on Robinhood Chain." Flagship claim (reads holders/bots/insiders across 7 chains) is unconfirmed beyond one narrow live tool. One independent trader flagged it alongside two others as "all feel like scams" — not proof, but a real negative signal worth weighing.
+
+### FAIL-hard — suppressed (confirmed bad, not surfaced as candidates)
+- **$ARROW** — confirmed unrenounced owner with live buy/sell-tax-manipulation power on its Robinhood Chain contract (verified via Blockscout source), plus a confirmed dual-CA ticker collision (two unrelated tokens sharing the ticker). One genuine positive found in DD (a real, dated, third-party-confirmed Robinhood-alum strategic advisor) does not override the contract-level red flag.
+- **$BNKR** — confirmed to be the already-established, Base-native Bankr AI trading-agent product bridging its existing token to Robinhood Chain via LayerZero — not a new early-stage project.
+- **$BUY** — no official project account, website, or contract locatable anywhere; effectively unsourceable.
+- **$CORTEX** — flagship claim ("first AI agent in the Guinness Book") is fabricated/debunked (the real Guinness record belongs to Robinhood the company, unrelated); no official X account found; anonymous.
+- **$RHM** (Rubicullus) — looked healthy in the sourcing data (active staking/treasury posts) but DD found a **team-admitted protocol collapse within the last 48 hours** ("the sell pressure at the end is the culprit, we own our mistakes"), with multiple holders posting near-total losses and an unanswered "is this abandoned?" reply from yesterday.
+- **$UP** — no official account or independent corroboration found beyond a couple of bot/alert-account mentions; Robinhood Chain's own documented liquidity ecosystem (per Robinhood's own press/docs) doesn't list it.
+
+**Note on the Moonshot vote-farming pattern**: present across several of these tickers as usual, disregarded per standing calibration — not weighted either direction.</new_string>
+</invoke>
+
+
+
+## 2026-07-14 — $Yarrow (auto-scouted via fomo alerts poll)
+
+## Yarrow DD — EXTERNAL CANDIDATE MODE
+
+**Network correction:** not Base. Contract check confirms 0x5d6f...b0970 = EOA/no-code on Base. Real chain: **Robinhood Chain (chain 4663)**, Robinhood Markets' own official L2 (confirmed via docs.robinhood.com/chain, robinhood.com support article — real product, not slang). Explorer: robinhoodchain.blockscout.com.
+
+### 1. Activity Gate (X)
+Official acct @YarrowTrade last post 2026-07-14 (today 2026-07-15). Within 3-day window. **PASS.**
+
+### 2. Hard Exclusion (6 criteria)
+| # | Criterion | Verdict | Evidence |
+|---|---|---|---|
+| 1 | MC/stage (passive) | PASS | fomo feed shows MC $63k-$74k range, 2026-07-14T19:xx trades. Matches Hammy's "sub 200k" claim. Not established. |
+| 2 | Dev/team activity | PASS | No GitHub, but @YarrowTrade posted 6+ deep technical threads in 48h (invariant math, test-suite counts, live contract addr). Real, current, substantive. |
+| 3 | Team credibility | PASS | Anon team, but product signal strong enough to override — cites specific test results (19/19, 23/23, 42/42 green), credits Percolator design (Anatoly Yakovenko/@toly) as basis, "rebuilt independently for EVM." Not vaporware talk. |
+| 4 | Contract red flags | PASS (caveat) | Real blockscout check run. 313 holders. Top holder = LP contract (19%), #2 = dead/burn (4.9%), no wallet >4%. Sells executing normally on fomo feed (not honeypot). Source **unverified** — mint/renounce not independently confirmable from bytecode alone. Flag as unconfirmed, not bad. |
+| 5 | Network | Override applied | Robinhood Chain ≠ SOL/BNB/BASE. Override thesis: real L2 shipped by a public company (Robinhood Markets/HOOD), not an obscure chain — first-mover perps protocol on a brand-new officially-backed chain is a legit early-stage angle. |
+| 6 | Social presence (X) | PASS | @YarrowTrade created 2026-07-10 (5 days old), verified, 52 tweets, 282 followers, daily posts through 2026-07-14. |
+
+**Exclusion status: PASS.**
+
+### 3. Fomo cross-check
+Multiple independent traders in fomo feed corroborate the "only Robinhood-chain perps play" thesis unprompted (bigslime: "only perps on RH", DegenToDisciple: "perps on rh"). Separate thread flags "Noxa is moving fishy" (Noxa = unrelated memecoin launchpad on same chain that shut down/rugged same week) — one commenter explicitly says "Noxa - Yarrow irrelevant," i.e. Yarrow not implicated. Worth knowing as ecosystem-risk color, not a mark against Yarrow directly.
+
+### 4. Scoring
+| Criterion | Score | Note |
+|---|---|---|
+| Meta relevance | 5 | Literally the named meta — first-mover perp tech on Robinhood Chain, unprompted 3rd-party confirmation |
+| Team activity (code) | 2 | No GitHub found (`gh search repos/code` — zero hits) |
+| Social presence (X) | 4 | Substantive, frequent, verified — but only 5 days old / 282 followers |
+| Product substance | 5 | Real closed-form perps math, live invariant checks, credited design lineage — unusually deep for a fresh launch |
+| Stage | 5 | ~$70k MC, 5-day-old account, week-old chain |
+| Network fit | 3 | Override applied, not auto-full-marks — new/thin chain |
+| Leader affiliation | 3 | Indirect only — tech lineage credited to Percolator/@toly, no confirmed direct Robinhood or Percolator link |
+
+**Overall: ~3.9/5. Confidence: Emerging** (strong product signal, but contract unverified + no code repo + 5-day account age keep it short of Strong).
+
+
+## 2026-07-14 — $BioLLM (auto-scouted via fomo alerts poll)
+
+## BioLLM — External Candidate DD (re-verified 2026-07-15)
+
+**Network correction:** NOT Robinhood Chain/Base perps. Confirmed Solana. Team's own tweet 2026-07-13 "Return to Solana." RPC metadata on-chain (name/symbol=BioLLM) matches CA exact. Same correction was found 2026-07-12 too — networkId=4663 tag wrong for this one.
+
+**Activity gate (X):** @BioLLM_ verified, created 2026-03-10, 2722 followers. Last post 2026-07-13 20:14 UTC — ~1.5d ago. PASS (3-day window).
+
+**Hard exclusion (6, current calibration):**
+1. MC/stage — no passive figure seen this session. N/A.
+2. Dev/team activity — GitHub repo (4R7I5T/BioLLM_Solana_dApp) stale since 2026-04-30 (~2.5mo). Dev's own latest GH push 2026-07-05, latest event (watch) 2026-07-10. But X channel active w/in window (IBM Credly badge post, "Return to Solana" post, both 2026-07-13). Not zero-activity-everywhere → PASS per loosened rule.
+3. Team credibility — not anon, 4R7I5T public GH history predates token. PASS.
+4. Contract red flags — verified live via Solana RPC today: mint authority null, freeze authority null, update authority null (fully renounced). Top holder 10.0% of supply (100M/999.95M) — owner field self-referential, can't classify wallet vs pool, flagged honest not assumed clean. 2nd holder 5.56%, separate PDA owner (consistent w/ AMM pool, matches prior PumpSwap ID). No honeypot markers. PASS w/ caveat.
+5. Network — Solana, in-scope. PASS.
+6. Social (X) — verified, active, real engagement incl. official @IBM account replying/retweeting 2026-07-13. PASS.
+
+No hard FAIL. **Exclusion: PASS.**
+
+**Fomo cross-check:** `opencli fomo thesis` on this CA → EMPTY_RESULT, no independent trader thesis beyond the @0xx_Hammy alert itself.
+
+**Scoring:**
+| Criterion | Score | Basis |
+|---|---|---|
+| Meta relevance | 4/5 | Bio-computing/neuron-AI, technical not narrative-only |
+| Team activity (code) | 3/5 | Real dev, but token repo stale 2.5mo, CA↔repo link not cryptographically tied |
+| Social presence (X) | 4/5 | Verified, active, real cross-account engagement |
+| Product substance | 4/5 | Real Cortical Labs CL1 dependency, live BioLLM Studio product |
+| Stage | 3/5 | 4mo-old account, not brand-new |
+| Network fit | 5/5 | Solana, full marks |
+| Leader affiliation | 3/5 | IBM engagement real (reply + Credly badge) but employee/badge-level, not a confirmed formal partnership — thesis claim "partnered with multi-million $ company" only partially corroborated |
+
+**Overall ≈ 3.7/5. Confidence: Emerging.**
+
+
+## 2026-07-14 — $HOODETF (auto-scouted via fomo alerts poll — FAILED exclusion criteria (soft/inconclusive), needs your own DD)
+
+## HOODETF — EXTERNAL CANDIDATE MODE result
+
+**Network correction:** listed as "Base perps" but CA resolves on BaseScan as unrelated EOA. Real chain = **Robinhood Chain** (chainId 4663, Arbitrum-Orbit L2, mainnet launched 2026-07-01). Confirmed via Blockscout (robinhoodchain.blockscout.com).
+
+**Activity gate (X):** PASS. @Hood_ETF created 2026-07-09 (6d old), 32 tweets, last post 2026-07-14 16:26 — yesterday, within 3d window. Daily posts describe actual features (borrow/lend launch, fee-burn stats, FUD response), not price-only talk.
+
+**Hard exclusion (6 criteria):**
+1. Market cap/stage — N/A, no passive MC figure in any source checked.
+2. Dev/team activity — PASS. No GitHub (normal per rules), but near-daily feature announcements (borrow/lend went live Jul 12, burn tracking updates).
+3. Team credibility — anon team, no named backer, but real corroborated product substance (see below) → does not meet strict FAIL bar (needs anon+no-backer+no-signal, all three).
+4. **Contract red flags — FAIL (soft).** Token contract unverified on Robinhood Chain Blockscout (`is_verified: false`). Can't confirm owner/mint functions absent. Holder data: 459 holders, top holder 20.2% of 1B supply (contract address, not confirmed LP/vault vs team-controlled), burn address holds 4.27%. No confirmed honeypot/scam indicator found — genuinely unverifiable, not proven bad.
+5. Network — Robinhood Chain, not SOL/BNB/BASE. Override thesis: first-mover ETF-basket + collateral primitive natively built for a brand-new major-brand L2 launch (Uniswap/Lighter/1inch/Arcus live day-1) — concrete, not narrative-only.
+6. Social presence — PASS, as above.
+
+**Corroboration:**
+- On-chain burn (42.66M tokens = 4.26% supply, verified via holder data) matches team's own Jul-14 tweet exactly — real signal of transparency/consistency.
+- Independent press (U.Today, Protos) covering Robinhood Chain's scam wave (HOOD/Cashcat copycats) explicitly names **HoodETF as a separate, legitimate protocol** — not lumped with the copycats.
+- fomo.family thesis thread: 3 different traders (Bitman, Kusco, 0xdetweiler) independently discussing real product features across 4 days (Jul 11-14), not single-source hype.
+
+**Fomo cross-check:** multiple independent trader comments referencing actual shipped features (borrow/lend live, burn %), consistent with team's own claims.
+
+Net: no confirmed-bad marker found (no impersonation, no proven honeypot, no mint abuse confirmed) — gap is purely contract-source-unverifiable + anon team, classic soft-FAIL per your standing calibration.
+
+
+## 2026-07-14 — $SWOOD (auto-scouted via fomo alerts poll — FAILED exclusion criteria (soft/inconclusive), needs your own DD)
+
+## SWOOD DD — token-scout EXTERNAL CANDIDATE MODE
+
+**Contract check (Robinhood Chain, chainId 4663, Blockscout API):** contract = `AgentTokenV4`, standard Virtuals factory proxy — real launch pipeline, not bespoke scam bytecode. Supply 1B fixed. Holders: top5 = ~69% combined. Top holder (25%) = contract, likely protocol vault. #3 (14.7%) = Uniswap V2 LP, normal. **But #2 holder = plain EOA wallet holding ~19% of total supply** — real whale flag. Source not independently verified on this brand-new explorer (normal gap for 8-day-old chain, not itself proof of bad intent). No honeypot/mint-abuse found.
+
+**X activity gate:** official acct `@sherwoodspot` ("Sherwood Exchange"), bio matches CA exact. Created 2026-07-07 (8 days old). 316 followers, 195 tweets, last post Jul 14 15:35 — 1 day old, inside 3-day window. PASS gate, but account itself very new.
+
+**Thesis check — key finding:** fomo alert says "virtuals team 👁️" + trader hihi33 repeatedly claims "vote of confidence from virtuals team." Traced the actual tweet (2076247959298343201): Virtuals co-founder @everythingempty replying to a random tagged user with **"will check it out bb."** That's it. No endorsement, no collab, no integration. Thesis overstates this hard.
+
+**Narrative context:** Robinhood Chain launched ~Jul 7-8, flooded w/ copycat "Sherwood Forest" wordplay tokens — found $SHR/$SHERWOOD (2 different CAs), unrelated $WOOD (@sherwoodagent, sherwood.sh, real GitHub, doing CoinGecko verification — NOT same project as SWOOD, don't confuse the two). SWOOD's own hook: "privacy RWA exchange," ZK compliance claims, 23 tokenized stocks integration, staking — real specific product claims, not meme-only. bruhcolli (fomo thesis, unverified trader claim): "Product works. Been using it all day."
+
+**fomo cross-check:** trader lilbro down -29.7% on this position. hihi33 thesis-only, no filled PnL shown. No trader shows profit yet.
+
+### Hard exclusion verdict
+- MC/stage: passive-only, $160k-450k cited (stale) → N/A, no FAIL
+- Dev/team activity: active X comms, real feature claims → PASS
+- **Team credibility: FAIL** — fully anon, no doxxed founder, no confirmed backer (the one "backing" claim is a non-endorsement)
+- Contract: checked, real Virtuals template, one EOA whale (~19%), not confirmed malicious
+- Network: Robinhood Chain, not SOL/BNB/BASE — override thesis exists ($77M+ ecosystem volume per @virtuals_io Jul14) but weak
+- Social (X): PASS gate but account only 8 days old
+
+**Overall: FAIL on team-credibility criterion.** Severity: **soft** — anon team + no confirmed backer, but real product signal present (specific claimed function, active daily comms, legit factory contract), account just too new/unconfirmed rather than proven bad. No copycat/impersonation of a specific real entity (unlike $RVI/$BioLLM pattern) — SWOOD rides a narrative wordplay, doesn't claim to BE anything specific. This is the exact "unverifiable, not confirmed-bad" bucket the user's standing correction covers.
+
+Scoring (if useful despite FAIL): Meta fit 5, Code activity 1 (no GitHub), Social 2 (new/small), Product substance 3, Stage 5 (very early), Network fit 2, Leader affiliation 1 (overstated, no real evidence). Overall ~2.7/5. Confidence: Speculative.
+
