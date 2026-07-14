@@ -99,8 +99,24 @@ SCOUTING_HISTORY="logs/scouting-history.md"
 ERROR_LOG="logs/fomo-scout-errors.log"
 MAX_DD_PER_CYCLE="${MAX_DD_PER_CYCLE:-5}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
-DD_CONCURRENCY="${DD_CONCURRENCY:-3}"
-DD_MAX_RETRIES="${DD_MAX_RETRIES:-3}"
+# Raised 3 -> 5 (2026-07-15, matches MAX_DD_PER_CYCLE): does not change total
+# API spend (same number of calls, same tokens each -- see Pass 2 comment
+# below, unchanged from the 2026-07-12 concurrency rework). It changes
+# wall-clock only. Real measured cost of leaving this at 3 with
+# MAX_DD_PER_CYCLE=5: two sequential batches (3, then 2), and `wait` blocks
+# the WHOLE first batch until its slowest member exits -- one hung/slow
+# candidate (600s timeout) stalled two genuinely-fast candidates behind it
+# for the full 10 minutes even though they'd already finished. Measured
+# real cycle: ~19min end-to-end. Running all 5 in one batch bounds the
+# whole DD phase by the single slowest candidate instead of sum-of-batches.
+DD_CONCURRENCY="${DD_CONCURRENCY:-5}"
+# Lowered 3 -> 2 (2026-07-15, cost-control pass): each retry is a full
+# Sonnet DD call, not a cheap one -- 3 attempts meant a single flaky/erroring
+# candidate could cost 3x a normal full-DD before giving up. 2 still allows
+# one genuine retry for a transient blip; a candidate that fails twice in a
+# row is more likely a real, repeatable problem (bad prompt edge case, a
+# tool error specific to that data) than bad luck.
+DD_MAX_RETRIES="${DD_MAX_RETRIES:-2}"
 # Net-buy-volume trigger threshold (2026-07-13, see Pass 1b below) — a
 # ticker needs at least this much NET buy volume (buys minus sells, not
 # gross) with zero thesis text to get queued for prefilter. Net, not
@@ -109,6 +125,21 @@ DD_MAX_RETRIES="${DD_MAX_RETRIES:-3}"
 # a sell can mean the holder thinks the project is dead or is just taking
 # profit, neither of which is a reason to promote the token.
 MIN_NET_BUY_USD="${MIN_NET_BUY_USD:-2000}"
+# Candidate eligibility window (2026-07-15, backlog-clear fix): Pass 1/1b
+# used to scan the ENTIRE accumulated ALERTS_LOG every cycle with no age
+# limit -- including alerts from days ago that had simply never been
+# evaluated yet (backlog). Since MAX_DD_PER_CYCLE throttles throughput and
+# jq preserves file order, old backlog entries silently outranked
+# same-cycle fresh signals for the DD budget, every single cycle, until the
+# backlog fully drained. Confirmed real 2026-07-15: $SWOOD (createdAt
+# 2026-07-12, a 2-day-old never-evaluated thesis) consumed a DD slot ahead
+# of that cycle's own freshly-polled alerts. This does NOT delete or prune
+# ALERTS_LOG (that's RETENTION_DAYS' job, a separate concern) -- older
+# entries stay on disk for manual reference/backfill, they just stop being
+# eligible to auto-trigger the expensive DD step. 30min default: generous
+# enough to tolerate one skipped cycle (overlap lock) without missing a
+# genuinely fresh alert, tight enough to functionally exclude the backlog.
+CANDIDATE_WINDOW_MINUTES="${CANDIDATE_WINDOW_MINUTES:-30}"
 
 touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$DD_FAILURES_LOG" "$ERROR_LOG"
 
@@ -324,7 +355,13 @@ End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNA
   [ "$verdict" = "yes" ]
 }
 
-candidates=$(jq -c 'select(.type == "thesis" and (.comment // "") != "")' "$ALERTS_LOG" 2>/dev/null || true)
+# Windowed subset computed once, shared by Pass 1 and Pass 1b below, so both
+# passes agree on what counts as "recent" -- see CANDIDATE_WINDOW_MINUTES
+# comment above for why this exists. ALERTS_LOG itself is untouched.
+candidate_cutoff=$(date -u -v-"${CANDIDATE_WINDOW_MINUTES}"M +%Y-%m-%dT%H:%M:%SZ)
+RECENT_ALERTS=$(jq -c --arg cutoff "$candidate_cutoff" 'select(.createdAt >= $cutoff)' "$ALERTS_LOG" 2>/dev/null || true)
+
+candidates=$(jq -c 'select(.type == "thesis" and (.comment // "") != "")' <<< "$RECENT_ALERTS" 2>/dev/null || true)
 
 # Pass 1: dedup + cheap prefilter, serial (fast, already cache-guarded).
 # Collects qualifying candidates into parallel indexed arrays (bash 3.2 on
@@ -393,14 +430,19 @@ done < <(echo "$candidates")
 # invisible to prefilter entirely). Real capital committed is itself a
 # signal worth a cheap Haiku look, even with no written thesis.
 #
-# NET, not gross: sum(buys) - sum(sells) per key, over the same alerts
-# window already pruned to RETENTION_DAYS above. A trader who bought then
-# sold nets toward zero regardless of gross volume — that's wash activity
-# or a real exit, not conviction, and must not trigger this path. Only
-# keys with NO thesis-type entry at all are considered here (a key that
-# already had a thesis went through Pass 1 above, including the CA-search
-# fallback in has_utility_signal — this pass exists only to catch pure-
-# swap activity Pass 1 never sees).
+# NET, not gross: sum(buys) - sum(sells) per key, over the same
+# CANDIDATE_WINDOW_MINUTES-windowed RECENT_ALERTS subset Pass 1 uses (not
+# the full RETENTION_DAYS-pruned ALERTS_LOG -- same backlog-clear reasoning
+# as Pass 1 above applies here too). A trader who bought then sold nets
+# toward zero regardless of gross volume — that's wash activity or a real
+# exit, not conviction, and must not trigger this path. Only keys with NO
+# thesis-type entry *within this same window* are considered here (a key
+# whose only thesis is outside the window is correctly untouched by Pass 1
+# either, so hasThesis must be computed on the same windowed data or a real
+# gap opens between the two passes) — a key that already had a recent
+# thesis went through Pass 1 above, including the CA-search fallback in
+# has_utility_signal — this pass exists only to catch pure-swap activity
+# Pass 1 never sees.
 #
 # Synthetic comment text is used for the Haiku call since there's no real
 # thesis to classify — has_utility_signal's account-lookup fallback (CA
@@ -418,7 +460,7 @@ volume_candidates=$(jq -s --argjson min "$MIN_NET_BUY_USD" '
   }) |
   map(select(.hasThesis == false and .net >= $min)) |
   .[]
-' "$ALERTS_LOG" 2>/dev/null || true)
+' <<< "$RECENT_ALERTS" 2>/dev/null || true)
 
 while IFS= read -r item; do
   [ -z "$item" ] && continue
@@ -550,7 +592,16 @@ keyEvidence: 3-5 short strings (each under ~100 chars), the SPECIFIC facts that 
     # fails or times out, not just a bug) would otherwise abort this
     # subshell right here, before the exit file ever gets written.
     dd_exit=0
-    run_with_timeout 600 "$TMP_DD_DIR/$i.out" claude -p "$prompt" --allowedTools "Bash WebFetch Read Grep Skill" </dev/null || dd_exit=$?
+    # --model pinned explicitly (2026-07-15, cost-control pass): this call
+    # previously had no --model flag at all, silently riding whatever the
+    # CLI's own built-in default happened to be -- unverified anywhere in
+    # settings.json (checked: none of global/project/worktree settings pin
+    # a default model). The header comment above already claims "Sonnet,
+    # claude -p, capped" -- this makes that true instead of assumed, and
+    # removes the risk of an account-level or CLI-version default change
+    # silently switching every one of these (up to MAX_DD_PER_CYCLE per
+    # cycle, every 15min) to a pricier model with zero visible change here.
+    run_with_timeout 600 "$TMP_DD_DIR/$i.out" claude -p "$prompt" --model claude-sonnet-5 --allowedTools "Bash WebFetch Read Grep Skill" </dev/null || dd_exit=$?
     echo "$dd_exit" > "$TMP_DD_DIR/$i.exit"
   ) &
 
