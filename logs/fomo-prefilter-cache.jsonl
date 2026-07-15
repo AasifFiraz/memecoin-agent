@@ -131,3 +131,16 @@
 {"ticker":"MARIAN","commentHash":"a5d533729fcf6e9d8405990de3696d655a800660d15f235c7405d19635761690","verdict":"no","classifiedAt":"2026-07-14T21:16:07Z"}
 {"ticker":"BRODIE","commentHash":"2a0ff4be53773da298e47f5961afbb42e87079add829bb4aba99a5cf0799e7b5","verdict":"no","classifiedAt":"2026-07-14T22:02:23Z"}
 {"ticker":"INFERRA","commentHash":"3240816d4a6193fbd010ade9fc790ada27df34969aab9dd69b4e4460622a22fb","verdict":"yes","classifiedAt":"2026-07-14T23:33:46Z"}
+{"ticker":"VLAD","commentHash":"92096f4bc6af7fe449e8a6c03cc7d6c6570c615b956248557b1d55c94114e9c9","verdict":"no","classifiedAt":"2026-07-15T10:02:43Z"}
+{"ticker":"Launch","commentHash":"a26ed309dd3396e1a0c24f5d5197d2e3ae4c4a25475c443b999bc9cdcecaf902","verdict":"no","classifiedAt":"2026-07-15T10:03:02Z"}
+{"ticker":"LHOOD","commentHash":"95e12b0903910c266f846d13b49d4f999b6a1b71023d0ed9b4db535497f0d9d8","verdict":"no","classifiedAt":"2026-07-15T10:04:22Z"}
+{"ticker":"WOOD","commentHash":"feba3272e42ca0727b1deb1355c0612092ed6df4de30fcd9cda9e3142b3db121","verdict":"no","classifiedAt":"2026-07-15T10:04:40Z"}
+{"ticker":"RWA","commentHash":"61b3d0231bfb5dcc2ca9ea88fb370b32dbac48e48e9b117041d4086f080407f5","verdict":"no","classifiedAt":"2026-07-15T10:05:00Z"}
+{"ticker":"TP","commentHash":"a85016099f67633d1e7a90ad688962ed58348c937792a3de9a7dc36f3e87fe34","verdict":"no","classifiedAt":"2026-07-15T10:05:17Z"}
+{"ticker":"TP","commentHash":"48fa3843f84b97c7c88404f1375c45ef7190907dfffd6239d2ba27f4787f03e5","verdict":"no","classifiedAt":"2026-07-15T10:05:34Z"}
+{"ticker":"MOONDOGE","commentHash":"078ea489d6659475d5ffd631813aff2d2d90b4cbbd3aa839500f9c1aae3a0496","verdict":"no","classifiedAt":"2026-07-15T10:05:47Z"}
+{"ticker":"ASSETH","commentHash":"a79fec9c114deefbaae99deb74dcf1a394d7d66b619d3b038e3a8ca9a7806ce9","verdict":"no","classifiedAt":"2026-07-15T10:06:04Z"}
+{"ticker":"RWA","commentHash":"78f982c503fc57fde27bbed72f908e70fd530e56a618c91a538d41c04cb67186","verdict":"no","classifiedAt":"2026-07-15T10:06:28Z"}
+{"ticker":"RWA","commentHash":"8cfb0c8fa084051f7e27148a5dcd2e1356ec387cdfae42b666c8d464ccbff3da","verdict":"no","classifiedAt":"2026-07-15T10:06:46Z"}
+{"ticker":"freg","commentHash":"8d94b6acc7de0aa205feaeeb540e51a86e5073bd9b043575065cbc17f070a6b2","verdict":"no","classifiedAt":"2026-07-15T10:07:01Z"}
+{"ticker":"BioLLM","commentHash":"01cc15b184fdacc0435498cf995f8a29eb4df6c2dc521dc58921be2e678212ed","verdict":"no","classifiedAt":"2026-07-15T10:07:18Z"}

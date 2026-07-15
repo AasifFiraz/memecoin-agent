@@ -229,6 +229,27 @@ already_evaluated() {
   jq -e --arg k "$key" 'select(((.tokenAddress // (.ticker + "|" + .network)) | ascii_downcase) == ($k | ascii_downcase))' "$CANDIDATES_LEDGER" > /dev/null 2>&1
 }
 
+# CA backfill for thesis-only alerts (2026-07-15, real bug: thesis rows have
+# no href in the DOM — see fomo-alerts-poll.sh's own 2026-07-15 fix note —
+# so they always carry tokenAddress=null). Without this, the key below falls
+# back to "ticker|robinhood", which (a) hardcodes the wrong network for
+# anything not actually on robinhood and (b) never matches the ledger's real
+# CA-based entry written from an earlier swap alert for the same token — so
+# an already-evaluated token (confirmed live: $BioLLM PASS'd twice, $ASSETH
+# FAIL'd) gets sent through Haiku prefilter, and potentially a paid Sonnet
+# full-DD re-run, as if it were brand new, on every thesis-only alert.
+# Scans the full ALERTS_LOG (not just the windowed RECENT_ALERTS) since the
+# token likely traded well before this window — most tickers get a swap
+# alert (which always has a real href-derived CA) at some point, so this
+# recovers it. Most recent match wins (tail -1) in case a ticker was ever
+# reused by an unrelated token.
+resolve_ca_from_ticker() {
+  local ticker="$1"
+  jq -r --arg t "$ticker" \
+    'select((.tokenAddress // "") != "" and ((.ticker // "") | ascii_downcase) == ($t | ascii_downcase)) | .tokenAddress' \
+    "$ALERTS_LOG" 2>/dev/null | tail -1
+}
+
 # In-cycle dedup (2026-07-13, real bug: $CHIRPS ran full-DD twice in the
 # same cycle, same CA, same timestamp, two different parallel-batch slots —
 # real Sonnet spend wasted on an identical token). Root cause: a hot token
@@ -383,6 +404,7 @@ while IFS= read -r item; do
   ticker=$(jq -r '.ticker // "unknown"' <<< "$item")
   ca=$(jq -r '.tokenAddress // ""' <<< "$item")
   comment=$(jq -r '.comment // ""' <<< "$item")
+  [ -z "$ca" ] && ca=$(resolve_ca_from_ticker "$ticker")
   key="${ca:-${ticker}|robinhood}"
 
   if already_evaluated "$key"; then
@@ -474,6 +496,7 @@ while IFS= read -r item; do
   ticker=$(jq -r '.ticker // "unknown"' <<< "$item")
   ca=$(jq -r '.ca // ""' <<< "$item")
   net=$(jq -r '.net' <<< "$item")
+  [ -z "$ca" ] && ca=$(resolve_ca_from_ticker "$ticker")
   key="${ca:-${ticker}|robinhood}"
 
   if already_evaluated "$key"; then
