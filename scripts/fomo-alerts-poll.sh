@@ -28,6 +28,40 @@
 # longer applies -- there is no per-call cap in this model, the DOM holds
 # everything accumulated since the tab was last bound.
 #
+# Network coverage fix (2026-07-15): the row selector originally only
+# matched /tokens/robinhood/ and /tokens/solana/ hrefs -- confirmed live
+# that the same Alerts panel also carries /tokens/base/ and
+# /tokens/ethereum/ activity, silently dropped entirely since day one of
+# this rewrite (real miss: a Base-network token's Thesis post the user
+# found manually never reached the pipeline). Broadened to match any
+# /tokens/<network>/ path; network is still read from the URL itself, not
+# hardcoded, so this covers whatever networks the feed carries without
+# needing another edit if fomo adds more chains later.
+#
+# Poll/DD decoupling (2026-07-15): this script used to run once per 15-min
+# fomo-scout-cycle.sh invocation, coupled to the same cadence as the
+# expensive Haiku-prefilter/Sonnet-DD steps. Real miss traced to this: a
+# genuine thesis post can scroll out of whatever's currently rendered in a
+# busy feed before a 15-min-spaced poll ever reads it -- polling itself is
+# free (no LLM calls), so there's no cost reason to leave it coupled to the
+# expensive steps' cadence. Now scheduled independently, every 10 minutes,
+# via its own launchd job (scripts/fomo-alerts-poll.plist) -- see that
+# file's header for why 10min, not tighter. fomo-scout-cycle.sh no longer
+# calls this script itself; it just reads whatever this has already
+# accumulated. Overlap-protected the same way fomo-scout-cycle.sh is (see
+# LOCK_DIR below) since it now runs unattended on its own schedule instead
+# of as a sub-step of an already-lock-protected parent.
+#
+# Filter-drift check (2026-07-15): this reads whatever the live UI's own
+# "Filters >$X" control is currently set to -- since it's the same tab the
+# user browses manually, a manual filter change (e.g. raised to >$10K to
+# dig up older/thesis content) silently changes what this poll captures
+# too, with no visible signal that anything changed. Logged as a warning
+# below if it's not the pipeline's expected >$100 default, rather than
+# auto-clicking to "fix" it -- no verified, safe click-path exists for the
+# filter control, and CLAUDE.md's fomo-adapter guardrail is explicit about
+# not proceeding with an unverified click path on this site.
+#
 # Known limitation, accepted for now (2026-07-14, see logs/feedback-log.md):
 # if the Mac sleeps for a long stretch, the browser extension's live
 # connection can drop and the bound tab goes stale. Handled below via a
@@ -40,9 +74,27 @@ set -euo pipefail
 
 LOG_FILE="${FOMO_ALERTS_LOG:-logs/fomo-alerts-history.jsonl}"
 SESSION="${FOMO_BROWSER_SESSION:-fomo}"
+EXPECTED_FILTER="${FOMO_EXPECTED_FILTER:->\$100}"
 
 mkdir -p "$(dirname "$LOG_FILE")"
 touch "$LOG_FILE"
+
+# Overlap protection (2026-07-15): this now runs on its own 10-min launchd
+# schedule instead of as a sub-step of the already-lock-protected
+# fomo-scout-cycle.sh -- same mkdir-is-atomic pattern as that script's own
+# LOCK_DIR, same reasoning (no flock on macOS by default; stale-lock
+# detection via checking if the owning PID is still alive).
+LOCK_DIR="logs/.fomo-alerts-poll.lock"
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  if [ -f "$LOCK_DIR/pid" ] && kill -0 "$(cat "$LOCK_DIR/pid")" 2>/dev/null; then
+    echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: another poll (PID $(cat "$LOCK_DIR/pid")) is still running, skipping this run" >&2
+    exit 0
+  fi
+  rm -rf "$LOCK_DIR"
+  mkdir "$LOCK_DIR"
+fi
+echo $$ > "$LOCK_DIR/pid"
+trap 'rm -rf "$LOCK_DIR"' EXIT
 
 # Liveness + auto-rebind. A stale/missing session must not take down the
 # whole cycle (fomo-scout-cycle.sh calls this under `set -euo pipefail` with
@@ -69,27 +121,37 @@ fi
 # different tradeIds are genuinely different trades, not a dedup bug).
 RAW=$(opencli browser "$SESSION" eval "(() => {
   const traders = Array.from(document.querySelectorAll('*')).find(el => el.children.length === 0 && el.textContent.trim() === 'Traders');
-  if (!traders) return [];
+  if (!traders) return {links: [], filter: null};
   let c = traders;
-  for (let i = 0; i < 6; i++) { c = c.parentElement; if (!c) return []; }
-  const links = Array.from(c.querySelectorAll('a[href*=\"/tokens/robinhood/\"], a[href*=\"/tokens/solana/\"]'));
-  return links.map(l => {
-    const href = l.getAttribute('href') || '';
-    const url = new URL(href, 'https://fomo.family');
-    const parts = url.pathname.split('/').filter(Boolean);
-    return {
-      tradeId: url.searchParams.get('tradeId'),
-      network: parts[1] || null,
-      tokenAddress: parts[2] || null,
-      rowText: l.parentElement.textContent.trim()
-    };
-  });
-})()" 2>/dev/null) || RAW="[]"
+  for (let i = 0; i < 6; i++) { c = c.parentElement; if (!c) return {links: [], filter: null}; }
+  const links = Array.from(c.querySelectorAll('a[href*=\"/tokens/\"]'));
+  const filterEl = Array.from(document.querySelectorAll('*')).find(e => e.children.length === 0 && /^>\\\$/.test(e.textContent.trim()));
+  return {
+    filter: filterEl ? filterEl.textContent.trim() : null,
+    links: links.map(l => {
+      const href = l.getAttribute('href') || '';
+      const url = new URL(href, 'https://fomo.family');
+      const parts = url.pathname.split('/').filter(Boolean);
+      return {
+        tradeId: url.searchParams.get('tradeId'),
+        network: parts[1] || null,
+        tokenAddress: parts[2] || null,
+        rowText: l.parentElement.textContent.trim()
+      };
+    })
+  };
+})()" 2>/dev/null) || RAW='{"links":[],"filter":null}'
 
 if ! jq -e . <<< "$RAW" > /dev/null 2>&1; then
   echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: eval returned unparseable output -- skipping this poll" >&2
   echo "Polled fomo alerts: +0 new (parse error) -> ${LOG_FILE}"
   exit 0
+fi
+
+# Filter-drift warning, not a fix (see header comment for why no auto-click).
+current_filter=$(jq -r '.filter // "not found"' <<< "$RAW")
+if [ "$current_filter" != "$EXPECTED_FILTER" ]; then
+  echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: WARNING -- live filter is '${current_filter}', expected '${EXPECTED_FILTER}'. Someone changed it on the shared tab (manual browsing shares state with this poll) -- what gets captured no longer matches the pipeline's intended default until it's changed back." >&2
 fi
 
 # K/M/B-suffixed dollar strings ("1.3K", "2.8M") -> plain numbers, since
@@ -196,7 +258,7 @@ while IFS= read -r item; do
   echo "$entry" >> "$LOG_FILE"
   existing_ids="${existing_ids}"$'\n'"$tid"
   added=$((added + 1))
-done < <(jq -c '.[]' <<< "$RAW")
+done < <(jq -c '.links[]' <<< "$RAW")
 
 total=$(wc -l < "$LOG_FILE" | tr -d ' ')
 echo "Polled fomo alerts (persistent-session mode): +${added} new, ${total} total unique entries -> ${LOG_FILE}"

@@ -125,6 +125,15 @@
   that split. Run anytime: `./scripts/fomo-cost-report.sh`.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
   every 15 minutes. **Not active by default** — see below.
+- `fomo-alerts-poll.plist` — launchd job descriptor for the alerts poll
+  itself, decoupled (2026-07-15) from `fomo-scout-cycle.plist`'s 15-min
+  cadence and run independently every 10 minutes. Polling has zero LLM
+  cost, so there's no cost reason to leave it gated behind the expensive
+  prefilter/DD steps' schedule — a genuine thesis post can scroll out of
+  the rendered feed before a 15-min-spaced poll ever sees it.
+  `fomo-scout-cycle.sh` no longer calls `fomo-alerts-poll.sh` itself; it
+  just reads whatever this job has already accumulated. **Not active by
+  default** — same activation steps as below, both plists needed.
 - `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00
   local time) to manually re-verify one automated result against a live
   token-scout/deep-tech-scout pass. Picks a real, specific ticker from the
@@ -162,17 +171,22 @@ running on its own:
 #    copy it manually to wherever the plist's WorkingDirectory points if
 #    it's a different checkout than where you set it up.
 
-# 1. Copy the plist into LaunchAgents
+# 1. Copy both plists into LaunchAgents (2026-07-15: two separate jobs now
+#    -- see the poll/DD decoupling note above)
 cp scripts/fomo-scout-cycle.plist ~/Library/LaunchAgents/com.memecoin-agent.fomo-scout-cycle.plist
+cp scripts/fomo-alerts-poll.plist ~/Library/LaunchAgents/com.memecoin-agent.fomo-alerts-poll.plist
 
-# 2. Load it (starts the recurring 20min schedule)
+# 2. Load them (starts the recurring 15min DD cycle + 10min poll schedules)
 launchctl load ~/Library/LaunchAgents/com.memecoin-agent.fomo-scout-cycle.plist
+launchctl load ~/Library/LaunchAgents/com.memecoin-agent.fomo-alerts-poll.plist
 
-# 3. (optional) trigger one run immediately instead of waiting 20min
+# 3. (optional) trigger one run immediately instead of waiting for the interval
 launchctl start com.memecoin-agent.fomo-scout-cycle
+launchctl start com.memecoin-agent.fomo-alerts-poll
 
 # Check logs
 tail -f logs/fomo-scout-cycle.stdout.log logs/fomo-scout-cycle.stderr.log logs/fomo-scout-errors.log
+tail -f logs/fomo-alerts-poll.stdout.log logs/fomo-alerts-poll.stderr.log
 ```
 
 ### macOS Full Disk Access (confirmed required, 2026-07-12)
@@ -190,6 +204,7 @@ narrower option short of wrapping the job in a signed `.app` bundle.
 
 ```bash
 launchctl unload ~/Library/LaunchAgents/com.memecoin-agent.fomo-scout-cycle.plist
+launchctl unload ~/Library/LaunchAgents/com.memecoin-agent.fomo-alerts-poll.plist
 ```
 
 ## Manual single-cycle test (no scheduling involved)

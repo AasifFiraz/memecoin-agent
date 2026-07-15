@@ -145,8 +145,15 @@ touch "$CANDIDATES_LEDGER" "$PREFILTER_CACHE" "$DD_FAILURES_LOG" "$ERROR_LOG"
 
 echo "[$(date -u +%FT%TZ)] Cycle start" >> "$ERROR_LOG"
 
-# 1. Collect (Phase 1 — unchanged, standalone script)
-./scripts/fomo-alerts-poll.sh
+# 1. Collect -- REMOVED (2026-07-15, poll/DD decoupling). fomo-alerts-poll.sh
+#    no longer runs as a sub-step here; it has its own independent 10-min
+#    launchd job now (scripts/fomo-alerts-poll.plist). Reason: polling is
+#    free (no LLM calls) but was coupled to this script's 15-min cadence
+#    anyway, and a genuine thesis post could scroll out of the rendered
+#    feed before a 15-min-spaced poll ever saw it. This cycle now just
+#    reads whatever the independent poller has already accumulated in
+#    ALERTS_LOG below -- if that job isn't running for some reason, this
+#    cycle still runs safely against whatever's already there, just staler.
 
 # 1b. Prune fomo-alerts-history.jsonl only — not the candidates ledger (dedup
 #     state must persist indefinitely, pruning it would cause re-evaluation

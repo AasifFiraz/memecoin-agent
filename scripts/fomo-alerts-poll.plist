@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd job for the standalone fomo alerts poll (2026-07-15, poll/DD
+  decoupling — see scripts/fomo-alerts-poll.sh's own header for the full
+  reasoning). NOT active until installed and loaded — see scripts/README.md
+  for the manual activation steps.
+
+  Runs every 10 minutes. Chosen deliberately slower than the "poll is free"
+  ceiling would technically allow (could run every 1-2min with zero extra
+  LLM cost) — 10min was the user's explicit choice, balancing catching
+  content before it scrolls out of the rendered feed against not spawning
+  an opencli/browser-eval process needlessly often on the same Mac that's
+  also keeping the bound tab's tab alive continuously.
+
+  This is intentionally separate from fomo-scout-cycle.plist (the expensive
+  Haiku-prefilter/Sonnet-DD pipeline, still every 15min) — decoupling the
+  two is the entire point: polling itself has zero LLM cost, so there's no
+  cost reason to gate it behind the same cadence as the expensive steps.
+  fomo-scout-cycle.sh no longer calls fomo-alerts-poll.sh itself; it just
+  reads whatever this job has already accumulated into ALERTS_LOG.
+
+  PATH/session notes below are identical to fomo-scout-cycle.plist's own
+  (same machine, same constraints) — see that file for the full
+  investigation history behind these specific settings.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.memecoin-agent.fomo-alerts-poll</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-l</string>
+        <string>-c</string>
+        <string>cd /Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent &amp;&amp; ./scripts/fomo-alerts-poll.sh</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/aasifnawaz/.local/bin:/Users/aasifnawaz/.nvm/versions/node/v24.8.0/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StartInterval</key>
+    <integer>600</integer>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/logs/fomo-alerts-poll.stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/aasifnawaz/Documents/CT-intelligent/memecoin-agent/logs/fomo-alerts-poll.stderr.log</string>
+</dict>
+</plist>
