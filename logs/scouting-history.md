@@ -805,3 +805,36 @@ Net: no confirmed-bad marker found (no impersonation, no proven honeypot, no min
 
 Scoring (if useful despite FAIL): Meta fit 5, Code activity 1 (no GitHub), Social 2 (new/small), Product substance 3, Stage 5 (very early), Network fit 2, Leader affiliation 1 (overstated, no real evidence). Overall ~2.7/5. Confidence: Speculative.
 
+
+## 2026-07-14 — $INFERRA (auto-scouted via fomo alerts poll)
+
+## $INFERRA — External Candidate DD
+
+**Network correction:** Brief labeled this "robinhood (Base perps, networkId=4663)" — that's wrong. Direct RPC check confirms the CA is a genuine **Solana SPL token mint** (base58 address format, `getAccountInfo` returns a valid spl-token mint). Treating as **Solana**, not Base. The "robinhood/Base perps" label appears to be a fomo.family UI mislabel or metadata mixup, not evidence of anything malicious — no copycat pattern found tying INFERRA to Robinhood.
+
+**What it actually is:** Inferra (@InferraTrade) is building a GPU-compute trading exchange — spot + futures markets for GPU-hours, positioning compute as a tradable commodity. Not meme-only: team is shipping a live marketplace ("Inferra Cloud" — real users renting real GPU compute per their own claims), a node client, and working toward a futures market pending an oracle partner (announced 2026-07-14).
+
+### Fomo cross-check
+`opencli fomo thesis` and `opencli fomo feed` both returned empty for this CA — no independent trader activity/thesis beyond the original alert. Consistent with the alert's own "no written thesis" placeholder text; no additional signal gained here.
+
+### Hard exclusion criteria (6/6 PASS)
+1. **MC/stage (passive)** — no current figure queried (per rule). Passively observed: a trader's tweet (2026-06-22) states they entered "at 500k" MC — stale, self-reported, not verified, flagged as such. N/A→early-stage-consistent, no FAIL.
+2. **Dev/team activity** — no GitHub repo found (searched `inferra`/`InferraTrade` on GitHub, no match). Not a FAIL per skill rules — team is visibly active via near-daily X product updates (oracle integration, node client, marketplace launch) within the 3-day window.
+3. **Team credibility** — not anonymous-with-nothing: backed/promoted independently by @EasyA_Kickstart, an established Solana launchpad ("top 5 launchpads on Solana," real ecosystem with multiple tracked launches). Trader claims founders are "doxxed" — unverified by me directly, but the Kickstart backing is real and checkable.
+4. **Contract red flags** — verified via direct Solana RPC: `mintAuthority: null`, `freezeAuthority: null` (both renounced). Top holder holds 9.83% of supply (not extreme). One X user complained about "the 9% holder... destroying the project" (price-dump complaint, not a rug/honeypot marker) — noted as caution, not disqualifying.
+5. **Network** — corrected to Solana (see above), in-scope, no override needed.
+6. **Social presence (X)** — official @InferraTrade: created 2026-06-11, verified badge, 1,315 followers, 99 tweets, last post 2026-07-14 (yesterday). Well inside the 3-day window, real engagement (1-3k views/tweet, organic replies).
+
+### Scoring (7 criteria, 1-5 each)
+| Criterion | Score | Note |
+|---|---|---|
+| Meta relevance | 5 | Direct fit — AI-compute-exchange meta, part of an active Kickstart cluster ($CPX, $Auto also inference-adjacent) |
+| Team activity (code) | 2 | No GitHub to verify; product claims unverified beyond team's own tweets |
+| Social presence (X) | 4 | Active, verified, real engagement |
+| Product substance | 4 | Live GPU marketplace + futures roadmap, specific real problem (compute price discovery) |
+| Stage | 4 | Genuinely early — sub-1M MC claimed mid-June, pre-futures-launch as of now |
+| Network fit | 5 | Solana, full marks |
+| Leader affiliation | 4 | Real, checkable backing from EasyA Kickstart (launchpad actively promoting/quote-tweeting Inferra as of 2026-07-14) |
+
+**Overall: 4.0/5. Confidence: Emerging** (real verifiable activity + clean contract + real backer, but no code verification and MC data is stale/self-reported).
+
