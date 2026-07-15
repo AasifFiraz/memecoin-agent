@@ -70,6 +70,47 @@
 # fail-soft posture as the retry-cap/UNRESOLVED handling in
 # fomo-scout-cycle.sh. Temporary in practice: this pipeline's next step is
 # moving to an always-on cloud host, which removes the sleep risk entirely.
+#
+# Thesis-row capture + composite dedupe key fix (2026-07-15): investigation
+# triggered by the poll repeatedly reporting "+0 new" despite the live tab
+# clearly accumulating fresh activity. Two distinct bugs found:
+#
+# 1. Thesis posts were never captured at all, at the selector level. They
+#    render as `div[role="link"]` with NO href (confirmed live via DOM
+#    inspection) -- the old `a[href*="/tokens/"]` selector simply never saw
+#    them, so they never reached the loop below, not even the "no tradeId,
+#    skip" path. Now selecting the shared `div.border-b` row wrapper (used
+#    by both trade rows and thesis rows) and branching on whether an
+#    `a[href*="/tokens/"]` exists inside it.
+#
+# 2. `tradeId` (the URL query param) is NOT a stable per-trade-event id --
+#    confirmed live, 3x: the same tradeId reappeared later with a
+#    different $ amount, different MC, and in one case a different
+#    Buy/Sell direction, for the same trader+ticker+network combo. It
+#    looks scoped to (trader, token) and gets reused across that trader's
+#    later trades on the same token -- not a random UUID collision. Checked
+#    the DOM for a better id (none -- no data-* beyond generic UI state)
+#    and the network tab (no dedicated alerts/thesis endpoint -- this panel
+#    appears to update over WebSocket, invisible to both opencli's
+#    HTTP-only network capture and the Performance Resource Timing API
+#    used to check). No cleaner id exists client-side.
+#
+#    Fix: dedupe key is now `(tradeId or "notid" for thesis rows) + "::" +
+#    rowText with the ticking "Xs/Xm/Xh/Xd" elapsed-time token stripped`.
+#    That token is the only part of rowText that changes for the SAME
+#    underlying event (already identified as the reason plain rowText
+#    hashing was rejected, above) -- everything else (handle, action,
+#    ticker, $ amount, MC) is a real fingerprint of what happened. Stored
+#    in `_dedupeKey` (field already existed, previously just a copy of
+#    tradeId); `tradeId` itself is kept as-is for reference, now nullable.
+#
+#    Known residual gap: the "is up ... since buy" PnL-milestone rows (see
+#    type=unknown handling below) don't have a Buy/Sell/Thesis prefix
+#    before their own elapsed-time token, so it isn't stripped for those --
+#    a repeat milestone notification could log as a "new" entry each poll.
+#    Same accepted-imprecision tier as that row shape's other known issues;
+#    unlike the two bugs above, this produces a harmless duplicate rather
+#    than losing real content, so not blocking this fix.
 set -euo pipefail
 
 LOG_FILE="${FOMO_ALERTS_LOG:-logs/fomo-alerts-history.jsonl}"
@@ -121,26 +162,42 @@ fi
 # different tradeIds are genuinely different trades, not a dedup bug).
 RAW=$(opencli browser "$SESSION" eval "(() => {
   const traders = Array.from(document.querySelectorAll('*')).find(el => el.children.length === 0 && el.textContent.trim() === 'Traders');
-  if (!traders) return {links: [], filter: null};
+  if (!traders) return {rows: [], filter: null};
   let c = traders;
-  for (let i = 0; i < 6; i++) { c = c.parentElement; if (!c) return {links: [], filter: null}; }
-  const links = Array.from(c.querySelectorAll('a[href*=\"/tokens/\"]'));
+  for (let i = 0; i < 6; i++) { c = c.parentElement; if (!c) return {rows: [], filter: null}; }
+  // Scoped to the scroll container's DIRECT children only (2026-07-15 fix
+  // -- a plain c.querySelectorAll('div.border-b') also matches nested
+  // sub-elements inside each row that happen to reuse the same generic
+  // Tailwind class for an internal divider, producing duplicate/truncated
+  // fragment "rows" alongside the real ones. Confirmed live: direct
+  // children of .overflow-y-auto gives exactly one clean row per real
+  // alert, with no fragments.
+  const scroller = c.querySelector('.overflow-y-auto');
+  const rowEls = scroller ? Array.from(scroller.children) : [];
   const filterEl = Array.from(document.querySelectorAll('*')).find(e => e.children.length === 0 && /^>\\\$/.test(e.textContent.trim()));
   return {
     filter: filterEl ? filterEl.textContent.trim() : null,
-    links: links.map(l => {
-      const href = l.getAttribute('href') || '';
-      const url = new URL(href, 'https://fomo.family');
-      const parts = url.pathname.split('/').filter(Boolean);
-      return {
-        tradeId: url.searchParams.get('tradeId'),
-        network: parts[1] || null,
-        tokenAddress: parts[2] || null,
-        rowText: l.parentElement.textContent.trim()
-      };
+    rows: rowEls.map(row => {
+      const link = row.querySelector('a[href*=\"/tokens/\"]');
+      let tradeId = null, network = null, tokenAddress = null;
+      if (link) {
+        const href = link.getAttribute('href') || '';
+        const url = new URL(href, 'https://fomo.family');
+        const parts = url.pathname.split('/').filter(Boolean);
+        tradeId = url.searchParams.get('tradeId');
+        network = parts[1] || null;
+        tokenAddress = parts[2] || null;
+      }
+      // Collapse embedded whitespace, including literal newlines that show
+      // up in multi-line thesis posts (reply-citation lines like
+      // \"@handle's post\") -- confirmed live these break JSON parsing of
+      // the whole RAW payload otherwise (control character in a JSON
+      // string), silently zeroing out the entire poll, not just the one
+      // offending row.
+      return { tradeId, network, tokenAddress, rowText: row.textContent.trim().replace(/\\s+/g, ' ') };
     })
   };
-})()" 2>/dev/null) || RAW='{"links":[],"filter":null}'
+})()" 2>/dev/null) || RAW='{"rows":[],"filter":null}'
 
 if ! jq -e . <<< "$RAW" > /dev/null 2>&1; then
   echo "[$(date -u +%FT%TZ)] fomo-alerts-poll: eval returned unparseable output -- skipping this poll" >&2
@@ -171,20 +228,24 @@ parse_usd() {
   fi
 }
 
-existing_ids=$(jq -r 'select(.tradeId != null) | .tradeId' "$LOG_FILE" 2>/dev/null | sort -u || true)
+existing_ids=$(jq -r 'select(._dedupeKey != null) | ._dedupeKey' "$LOG_FILE" 2>/dev/null | sort -u || true)
 added=0
 now_ts="$(date -u +%FT%TZ)"
 
 while IFS= read -r item; do
   [ -z "$item" ] && continue
   tid=$(jq -r '.tradeId // empty' <<< "$item")
-  [ -z "$tid" ] && continue   # no tradeId = can't dedupe safely, skip rather than risk a duplicate entry
+  row=$(jq -r '.rowText' <<< "$item")
+  [ -z "$row" ] && continue   # nothing to key off at all, skip
 
-  if grep -qxF "$tid" <<< "$existing_ids"; then
+  # See "Thesis-row capture + composite dedupe key fix" in the header for
+  # why this isn't just `.tradeId` anymore.
+  stable_text=$(sed -E 's/(Buy|Sell|Thesis)[0-9]+[smhd]/\1/' <<< "$row")
+  dedupe_key="${tid:-notid}::${stable_text}"
+
+  if grep -qxF "$dedupe_key" <<< "$existing_ids"; then
     continue
   fi
-
-  row=$(jq -r '.rowText' <<< "$item")
 
   # Best-effort structured parse of the concatenated row text (no separators
   # in the raw DOM text between trader/action/time/ticker/amount/MC). A
@@ -243,22 +304,29 @@ while IFS= read -r item; do
   usd_raw=$(grep -oE '\$[0-9,.]+[KMB]?' <<< "$row" | head -1 | tr -d '$')
   usd_num=$(parse_usd "${usd_raw:-0}")
 
-  network=$(jq -r '.network // "robinhood"' <<< "$item")
+  # No hardcoded network fallback -- a real href-based row always carries
+  # its network from the URL path already; only a hrefless thesis row
+  # reaches this default, and defaulting it to "robinhood" would be a
+  # fabricated guess. Left null (see fix note in header) rather than assumed.
+  network=$(jq -r '.network // ""' <<< "$item")
   ca=$(jq -r '.tokenAddress // ""' <<< "$item")
 
   entry=$(jq -cn \
     --arg tid "$tid" --arg net "$network" --arg ca "$ca" \
     --arg type "$type" --arg ticker "$ticker" --arg userHandle "$userHandle" \
     --argjson usd "$usd_num" --arg row "$row" --arg ts "$now_ts" \
-    '{tradeId: $tid, network: $net, tokenAddress: (if $ca == "" then null else $ca end),
+    --arg dkey "$dedupe_key" \
+    '{tradeId: (if $tid == "" then null else $tid end),
+      network: (if $net == "" then null else $net end),
+      tokenAddress: (if $ca == "" then null else $ca end),
       type: $type, ticker: $ticker,
       comment: (if $type == "thesis" then $row else "" end),
       userHandle: $userHandle, usdAmount: $usd, rawRowText: $row,
-      createdAt: $ts, polledAt: $ts, _dedupeKey: $tid}')
+      createdAt: $ts, polledAt: $ts, _dedupeKey: $dkey}')
   echo "$entry" >> "$LOG_FILE"
-  existing_ids="${existing_ids}"$'\n'"$tid"
+  existing_ids="${existing_ids}"$'\n'"${dedupe_key}"
   added=$((added + 1))
-done < <(jq -c '.links[]' <<< "$RAW")
+done < <(jq -c '.rows[]' <<< "$RAW")
 
 total=$(wc -l < "$LOG_FILE" | tr -d ' ')
 echo "Polled fomo alerts (persistent-session mode): +${added} new, ${total} total unique entries -> ${LOG_FILE}"
