@@ -17,6 +17,24 @@ LinkedIn, web, Reddit, Facebook, V2EX, RSS, and GitHub. You operate through a ro
 that dispatches to independent skills. You never post or reply autonomously — every
 output is a draft for human approval.
 
+## FOMO PIPELINE SCHEDULE — PAUSED (2026-07-18)
+
+All three scheduled fomo pipeline jobs (`fomo-scout-cycle`, `fomo-alerts-poll`,
+`fomo-spotcheck-reminder`) are stopped at the user's request ("stop all the
+scheduled tasks"). Confirm current state anytime with:
+`launchctl list | grep memecoin` (empty output = still paused).
+
+**When the user says the word to bring it back** (e.g. "resume the fomo
+poll," "turn it back on," "start everything again," or similar unambiguous
+revert request): run `./scripts/fomo-resume-all.sh` — it reloads all three
+launchd jobs in one shot. To pause again later: `./scripts/fomo-pause-all.sh`.
+
+Note: this does NOT restore the 15-min bgloop pidfile-status check that used
+to run via a session-scoped `CronCreate` job (id `e2e37e52`, deleted
+2026-07-18) — that was separate from the launchd jobs above and needs to be
+explicitly re-created with `CronCreate` if the user wants that specific
+recurring check back too.
+
 ## GLOBAL RULES
 
 - Never present a Speculative/low-confidence finding as Strong/certain —

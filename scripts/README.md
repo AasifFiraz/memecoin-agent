@@ -1,5 +1,13 @@
 # Fomo Scouting Pipeline Scripts
 
+> **PAUSED (2026-07-17, extended 2026-07-18):** all three scheduled jobs —
+> `fomo-scout-cycle`, `fomo-alerts-poll`, and `fomo-spotcheck-reminder` —
+> are unloaded from launchd at the user's request ("stop all the
+> scheduled tasks"), temporary, pending an explicit ask to revert. To
+> resume, re-run the "Manual activation steps" section below (add
+> `fomo-spotcheck-reminder.plist` to the copy/load commands too — it
+> follows the same pattern, just a third plist).
+
 ## What each script does
 
 - `fomo-alerts-poll.sh` — polls fomo.family's Alerts feed once, dedupes into
@@ -124,7 +132,8 @@
   over the prefilter (Haiku, single classification) — the report leads with
   that split. Run anytime: `./scripts/fomo-cost-report.sh`.
 - `fomo-scout-cycle.plist` — launchd job descriptor to run the cycle script
-  every 15 minutes. **Not active by default** — see below.
+  every 15 minutes. **Currently PAUSED (unloaded 2026-07-17 at the user's
+  request, temporary)** — see the banner at the top of this file.
 - `fomo-alerts-poll.plist` — launchd job descriptor for the alerts poll
   itself, decoupled (2026-07-15) from `fomo-scout-cycle.plist`'s 15-min
   cadence and run independently every 10 minutes. Polling has zero LLM
@@ -132,8 +141,9 @@
   prefilter/DD steps' schedule — a genuine thesis post can scroll out of
   the rendered feed before a 15-min-spaced poll ever sees it.
   `fomo-scout-cycle.sh` no longer calls `fomo-alerts-poll.sh` itself; it
-  just reads whatever this job has already accumulated. **Not active by
-  default** — same activation steps as below, both plists needed.
+  just reads whatever this job has already accumulated. **Currently PAUSED
+  (unloaded 2026-07-17 at the user's request, temporary)** — same
+  reactivation steps as below, both plists needed.
 - `fomo-spotcheck-reminder.sh` / `.plist` — weekly reminder (Sundays 10:00
   local time) to manually re-verify one automated result against a live
   token-scout/deep-tech-scout pass. Picks a real, specific ticker from the

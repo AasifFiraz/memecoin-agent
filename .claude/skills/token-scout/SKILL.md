@@ -134,9 +134,9 @@ involvement to run.
 
 **Automated end-to-end pipeline (2026-07-12):** `scripts/fomo-scout-cycle.sh` 
 wraps polling with gated evaluation and delivery, intended to run every 
-20min via `scripts/fomo-scout-cycle.plist` (launchd, **not active by 
-default** — see `scripts/README.md` for what has to be explicitly turned 
-on first). Flow per cycle:
+20min via `scripts/fomo-scout-cycle.plist` (launchd — **currently PAUSED, 
+unloaded 2026-07-17 at the user's request, temporary** — see 
+`scripts/README.md` for reactivation steps). Flow per cycle:
 1. Poll (as above).
 2. Cheap keyword pre-filter on thesis-type entries only (no LLM cost) — a 
    bash/jq approximation of the FOMO PRE-FILTER above, cruder than a real 
@@ -195,6 +195,61 @@ Only tokens passing this pre-filter proceed to:
 `opencli fomo thesis <tokenAddress>` — pull stated theses, cite as trader 
 claims not fact — then the standard exclusion/scoring criteria, same as 
 any other source.
+
+## LEDGER CHECK (mandatory — before full DD, added 2026-07-19)
+Before running full DD on ANY candidate — before even the follower-threshold 
+check below — grep `logs/fomo-candidates.jsonl` for that ticker/CA. This is 
+the dedup ledger: every candidate this skill or deep-tech-scout has ever 
+evaluated lands here (PASS, FAIL, SKIPPED_THRESHOLD, OUT_OF_SCOPE, 
+NOT_EVALUATED, UNRESOLVED_COPYCAT), regardless of source. Lookup pattern:
+`grep -i '"ticker":"TICKER"' logs/fomo-candidates.jsonl | tail -1` (last 
+match wins if evaluated more than once) or by CA via `"tokenAddress":"0x..."`.
+
+**If found and it's a real prior verdict (PASS or FAIL, not 
+SKIPPED_THRESHOLD/NOT_EVALUATED — those never got a real evaluation and 
+should proceed to full DD like any new candidate):**
+- State plainly it was already scouted (date + prior verdict) — don't 
+  re-derive from scratch.
+- If `evaluatedAt` is recent (same day, or within the inactivity window in 
+  exclusion-thresholds.md) and nothing prompts a recheck, just cite the 
+  existing verdict as current.
+- Otherwise (older entry, user asks for a recheck, or something material 
+  plausibly changed — big announced update, sharp price move, follower count 
+  crossing the 8K line either direction) run a **lighter recheck** instead of 
+  a full fresh DD pass: re-check follower count/last-post date, re-check 
+  holder concentration if a `tokenAddress` is on file, re-check GitHub commit 
+  recency if a repo was found before. Only escalate to a full fresh DD 
+  (new subagent research) if the lighter recheck surfaces something that 
+  could plausibly flip the verdict.
+- State the transition explicitly in output — this is the entire point of 
+  the ledger: e.g. "$TICKER was PASS on 2026-07-18, recheck 2026-07-19 shows 
+  [what changed] → now FAIL (soft)" or "...unchanged, still PASS." A PASS can 
+  decay to FAIL (soft or hard) on fresh data; a FAIL (soft) can resolve to 
+  PASS or harden to FAIL (hard); track it as movement, not a fresh coin flip.
+
+If not found, or found only as SKIPPED_THRESHOLD/NOT_EVALUATED: proceed with 
+full DD as normal — this check only saves cost, never blocks anything.
+
+## FOLLOWER THRESHOLD PRE-FILTER (added 2026-07-18)
+Before running full DD (verification, contract checks, GitHub, scoring) on 
+any candidate, check the project's official X follower count first — it's 
+a cheap, single lookup. **If it exceeds 8,000 followers, skip full DD 
+entirely** — that follower count itself is evidence of an already-known, 
+already-established project, not the early/undiscovered stage this skill 
+exists to catch. Applies across every sourcing path (Lists, fomo alerts, 
+generic-search sweep, external candidate mode) — check follower count as 
+the first, cheapest step before spending on anything else.
+
+Still surface it in the output, don't silently drop it: name the 
+token/ticker, its follower count, and state plainly that DD was skipped 
+because it's over the threshold — so the user knows it exists and can 
+manually dig in themselves if they want to. Do not score it, do not run 
+contract/GitHub/team checks, do not assign a confidence label — those all 
+require the DD that was deliberately skipped.
+
+If the follower count itself is unverifiable (account not found, private, 
+etc.), that's a different situation — proceed to the normal HARD EXCLUSION 
+CRITERIA below, where Criterion 6 already handles an unfindable X presence.
 
 ## EXTERNAL CANDIDATE MODE
 Triggered when the user provides a specific token/CA directly, found 
@@ -328,6 +383,28 @@ Exclusion Status (PASS/FAIL + reason) | 2-3 sentence thesis
 
 Rank by conviction, not count. Label confidence (Strong/Emerging/Speculative) 
 per GLOBAL RULES on every candidate.
+
+List any candidates skipped under FOLLOWER THRESHOLD PRE-FILTER separately, 
+below the main table — ticker + follower count + "DD skipped, over 8K 
+threshold" is enough, don't force them into the scored table.
+
+**Mandatory: elaborate below the table, per candidate (standing correction, 
+2026-07-19).** The table is a scannable summary, not the deliverable — do 
+not stop there. For every PASS and every notable soft-FAIL (skip pure 
+SKIPPED_THRESHOLD/OUT_OF_SCOPE entries, a one-liner is enough for those), 
+follow the table with a short prose paragraph per candidate covering:
+- What it actually does/claims (the product, in plain terms, not just the 
+  category label)
+- The concrete evidence found — GitHub/npm activity, contract check 
+  results, backer corroboration, specific X activity — cite it the way you 
+  would in the ledger's `keyEvidence`, not just "code looks fine"
+- The specific risk/gap that kept it from a clean PASS (or, for a clean 
+  PASS, the specific thing that's still unresolved/early about it)
+
+This applies even under caveman mode or other terse-output instructions — 
+those compress phrasing and filler, not the substantive content the user 
+needs to actually evaluate a candidate. A numbered list or bare table row 
+is not sufficient on its own.
 
 ## IF DATA IS UNAVAILABLE
 If Agent-Reach can't confirm liquidity, contract status, team activity, or 

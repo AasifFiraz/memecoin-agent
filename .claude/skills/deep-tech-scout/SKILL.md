@@ -109,6 +109,30 @@ This is the anchor judgment, not a bonus score. For each candidate:
   entirely? If the thesis depends on the meta staying hot, this belongs 
   in token-scout instead, not here.
 
+## LEDGER CHECK (added 2026-07-19, shared with token-scout.md)
+Same rule as token-scout.md's "LEDGER CHECK" section — run this FIRST, 
+before even the follower-threshold check below. Grep 
+`logs/fomo-candidates.jsonl` for the candidate's ticker/CA before spending 
+anything on verification. If a real prior verdict exists (PASS or FAIL, 
+not SKIPPED_THRESHOLD/NOT_EVALUATED), cite it and run a lighter recheck 
+instead of full MANDATORY VERIFICATION unless something plausibly changed 
+— state any transition explicitly (e.g. "PASS on [date] → recheck shows 
+[X] → now FAIL soft"). Not found, or found only as 
+SKIPPED_THRESHOLD/NOT_EVALUATED: proceed with full verification as normal.
+
+## FOLLOWER THRESHOLD PRE-FILTER (added 2026-07-18, shared with token-scout.md)
+Same rule as token-scout.md's "FOLLOWER THRESHOLD PRE-FILTER" section — 
+run this BEFORE the mandatory verification below, since it's the cheaper 
+check. Look up the candidate's official X follower count first. **If it 
+exceeds 8,000 followers, skip the rest of MANDATORY VERIFICATION and all 
+scoring entirely** — an established follower count contradicts this 
+skill's own goal (genuinely undiscovered tech), independent of how novel 
+the underlying tech actually is. Still surface it: name the 
+token/project, its follower count, and state DD was skipped for being 
+over threshold — don't silently drop it from the output. If the follower 
+count itself can't be found, that's a normal MANDATORY VERIFICATION 
+failure (see below), not this filter.
+
 ## MANDATORY VERIFICATION — RUN FOR EVERY CANDIDATE, NO EXCEPTIONS
 Before any candidate is scored or presented, check and explicitly report:
 - Last GitHub commit date (or last release/PR if commits aren't visible)
@@ -139,3 +163,17 @@ Table columns: Token | Network | Last GitHub Commit | Last X Post |
 Team Activity | Social (X) | Product Substance | Stage | Leader 
 Affiliation | Overall Score | Exclusion Status (PASS/FAIL + reason) | 
 Meta Independence | 2-3 sentence thesis
+
+List any candidates skipped under FOLLOWER THRESHOLD PRE-FILTER separately, 
+below the main table — ticker + follower count + "DD skipped, over 8K 
+threshold" is enough, don't force them into the scored table.
+
+**Mandatory: elaborate below the table, per candidate** — same standing 
+correction as token-scout.md's OUTPUT FORMAT section (2026-07-19), shared 
+here rather than duplicated in full: the table is a scannable summary, not 
+the deliverable. For every PASS and every notable soft-FAIL, follow with a 
+short prose paragraph covering what it actually does, the concrete 
+evidence found (GitHub/commit specifics, contract check results, backer 
+corroboration), and the specific gap/risk behind the verdict. Applies even 
+under caveman/terse-output modes — those compress phrasing, not 
+substance.

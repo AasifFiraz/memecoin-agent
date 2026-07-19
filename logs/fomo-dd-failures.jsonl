@@ -4,3 +4,8 @@
 {"key":"0xe59eccb15ea07a755eb9587eefda7929559e1fa6","ticker":"FLOW","failedAt":"2026-07-14T15:32:34Z","reason":"claude_p_nonzero_exit_or_timeout"}
 {"key":"9oxGicd5KXNcthYM6yD23X9zcznQVnHjrAEN38fFpump","ticker":"BioLLM","failedAt":"2026-07-14T15:32:34Z","reason":"claude_p_nonzero_exit_or_timeout"}
 {"key":"0xe59eccb15ea07a755eb9587eefda7929559e1fa6","ticker":"FLOW","failedAt":"2026-07-14T19:47:53Z","reason":"claude_p_nonzero_exit_or_timeout"}
+{"key":"0x62537c09a874cfe886e052d5afcd28356a98e549","ticker":"GRID","failedAt":"2026-07-15T13:24:08Z","reason":"claude_p_nonzero_exit_or_timeout"}
+{"key":"0x84b7515081a7ac5adc26179b77a8b18a8c6725c0","ticker":"MLY","failedAt":"2026-07-15T13:24:08Z","reason":"claude_p_nonzero_exit_or_timeout"}
+{"key":"0x43e7cb9984ad95aa808ac21998cc8d5f909e47af","ticker":"VIM","failedAt":"2026-07-15T13:24:08Z","reason":"claude_p_nonzero_exit_or_timeout"}
+{"key":"9XWWHExgN4yvyLRskzzfcr5AcBaqQ6UtwcDSVpUBsoar","ticker":"CPT","failedAt":"2026-07-15T13:24:08Z","reason":"claude_p_nonzero_exit_or_timeout"}
+{"key":"0xbec416ac3e36a8ca0571cef5a104edaef2a31a89","ticker":"WRKR","failedAt":"2026-07-15T13:24:08Z","reason":"claude_p_nonzero_exit_or_timeout"}
