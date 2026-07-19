@@ -406,6 +406,19 @@ those compress phrasing and filler, not the substantive content the user
 needs to actually evaluate a candidate. A numbered list or bare table row 
 is not sufficient on its own.
 
+**Mandatory: surface named comparisons as follow-up candidates (standing 
+correction, 2026-07-19).** When synthesizing DD subagent output, scan every 
+candidate's writeup and `keyEvidence` for OTHER specific, named projects 
+mentioned only as evidence or comparison (e.g. "unlike X, this competing 
+project has its own GitHub," "also riding the same narrative: $Y, $Z") — 
+these must be pulled out and listed explicitly in the round's output, even 
+briefly (ticker/name + one line + "not independently DD'd, flag for 
+follow-up if you want it chased"), not left buried inside a different 
+candidate's evidence where the user will never see it as its own lead. 
+This gap is exactly how $HOODED got missed in a 2026-07-19 deep-tech-scout 
+round — named as a comparison inside $HUSDP's writeup, never pulled out, 
+only caught when the user supplied the CA directly and asked why.
+
 ## IF DATA IS UNAVAILABLE
 If Agent-Reach can't confirm liquidity, contract status, team activity, or 
 social presence for a candidate, say so explicitly ("liquidity not verified", 

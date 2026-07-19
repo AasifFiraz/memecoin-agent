@@ -177,3 +177,15 @@ evidence found (GitHub/commit specifics, contract check results, backer
 corroboration), and the specific gap/risk behind the verdict. Applies even 
 under caveman/terse-output modes — those compress phrasing, not 
 substance.
+
+**Mandatory: surface named comparisons as follow-up candidates** — same 
+standing correction as token-scout.md (2026-07-19). When synthesizing DD 
+subagent output, scan every candidate's writeup for OTHER specific, named 
+projects mentioned only as evidence/comparison (e.g. "competing project X 
+has its own GitHub unlike this one") and list them explicitly in the 
+round's output — even one line ("$Y mentioned as a comparison, not 
+independently DD'd") — rather than leaving them buried inside a different 
+candidate's evidence. This is exactly how $HOODED got missed in this 
+skill's own 2026-07-19 sourcing round: named inside $HUSDP's writeup as a 
+comparison, never pulled out, only caught when the user supplied the CA 
+directly afterward.
