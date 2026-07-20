@@ -41,20 +41,42 @@ Run in this order, every time:
 1. **User's X Lists first, tiered by /profile/list-quality.md.** Use 
    OpenCLI, not agent-reach — agent-reach's twitter-cli backend cannot 
    access list contents at all. Default to **Tier 1 lists only** 
-   (`opencli twitter list-tweets <listId> -f json` on each). Pull Tier 2 
-   as well if the user asks for a "broad scan". Pull Tier 3 only if the 
-   user explicitly says "check everything" / names those lists directly. 
-   If a list not yet tiered surfaces (new list, or list-quality.md is 
-   stale/missing), include it by default rather than silently skipping — 
-   skip only lists whose name is unambiguously off-topic for the current 
-   ask. Scan for ticker mentions, project names, and contract addresses — 
-   including in quote-tweets, which is often where the actual alpha call 
-   lives (someone in the list re-sharing/reacting to a smaller account's 
-   original call). Surface every single-mention project/ticker with a 
-   concrete claim (revenue, audit, funding, named backer) as a standalone 
-   candidate — do not require 2+ corroborating mentions to carry a 
-   candidate forward (that bar is for calling something a *meta*, not for 
-   surfacing an individual token; see meta-scan.md's clustering rule).
+   (`opencli twitter list-tweets <listId> -f json --limit 200` on each — 
+   default pull limit raised 2026-07-20 from OpenCLI's own 50 default to 
+   200; see PULL LIMIT & COVERAGE CHECK below for why and how to verify 
+   it's enough). Pull Tier 2 as well if the user asks for a "broad scan". 
+   Pull Tier 3 only if the user explicitly says "check everything" / 
+   names those lists directly. If a list not yet tiered surfaces (new 
+   list, or list-quality.md is stale/missing), include it by default 
+   rather than silently skipping — skip only lists whose name is 
+   unambiguously off-topic for the current ask. Scan for ticker mentions, 
+   project names, and contract addresses — including in quote-tweets, 
+   which is often where the actual alpha call lives (someone in the list 
+   re-sharing/reacting to a smaller account's original call). Surface 
+   every single-mention project/ticker with a concrete claim (revenue, 
+   audit, funding, named backer) as a standalone candidate — do not 
+   require 2+ corroborating mentions to carry a candidate forward (that 
+   bar is for calling something a *meta*, not for surfacing an individual 
+   token; see meta-scan.md's clustering rule).
+
+   **PULL LIMIT & COVERAGE CHECK (added 2026-07-20).** 200 is a default, 
+   not a fixed number to trust blindly — list posting frequency varies a 
+   lot, so the same limit can mean 4 days of coverage on a quiet list and 
+   under a day on a busy one (confirmed empirically: a high-frequency list 
+   cleared only ~22h at limit 200, needed 350 to clear 24h). After each 
+   pull, check the actual span (newest tweet timestamp minus oldest) — if 
+   it falls short of a 24h floor (or whatever floor the user specified), 
+   bump that list's limit and re-pull rather than accepting short 
+   coverage silently. Don't guess a single number for every list; check 
+   and adjust per-list. This is disk-side cost (raw pulls go to a scratch 
+   file per the cost-control rule below, never dumped into the 
+   conversation), not conversation-token cost, and downstream DD spend is 
+   separately gated by the CANDIDATE PREVIEW checkpoint — so a bigger pull 
+   here doesn't automatically mean a bigger DD bill. The real ceiling to 
+   watch is OpenCLI's live-session rate-limit/bot-detection risk, not 
+   cost: 350 has been used successfully, nothing higher has been tested 
+   yet — don't silently escalate past what's actually been verified to 
+   work without watching for slowdowns/errors first.
 2. **Resolve and verify** anything surfaced: expand shortened/t.co links to 
    find the official X account, GitHub org, and website; pull GitHub commit 
    history and repo details; check the X account's creation date and 
@@ -68,7 +90,32 @@ Run in this order, every time:
    tokens with zero footprint in your Lists (e.g. a legitimate token sale 
    only discussed by accounts outside every list you follow). Keep the 
    query count fixed/small — this is a targeted sweep, not open-ended 
-   browsing, to control cost.
+   browsing, to control cost. Since this step's queries are seeded by 
+   tickers step 1 surfaced, it runs against whatever the running candidate 
+   set looks like at the point it fires — see INCREMENTAL REPORTING below, 
+   this isn't a frozen final list.
+
+**INCREMENTAL REPORTING (added 2026-07-20).** List pulls stay serial (the 
+existing OpenCLI rate-limit/bot-detection rule doesn't change), but don't 
+buffer everything silently until all lists are done. After each list (or 
+small batch of 2-3) is pulled and scanned, report the newly-found 
+candidates immediately — same CANDIDATE PREVIEW table format below, just 
+delivered progressively instead of once at the end. This lets the user 
+start reviewing/picking while the rest of the sweep is still running; the 
+harness supports mid-turn replies, so a "DD $X" answer can land before 
+sourcing finishes and should be acted on rather than held until the round 
+completes. Total sourcing time doesn't shrink (still serial) — this is 
+about cutting latency to the first useful candidate, not overall speed.
+
+Dedup rule for candidates that reappear across lists: if a ticker already 
+reported gets a new mention in a later list, don't re-list it as a 
+duplicate row — post a short update instead ("$TICKER — CA now found: 
+0x...", "$TICKER — now Nth mention, also seen in <list>"). Only genuinely 
+new tickers get a new row.
+
+Once all lists + the bounded search sweep (step 3) finish, close with one 
+consolidated recap table merging everything reported incrementally — a 
+single clean reference, not just a scroll of fragments to reconstruct.
 
 State explicitly which list tier(s) were used, which lists were checked 
 vs. skipped (and why), and confirm the search sweep ran, so the user can 
@@ -270,12 +317,15 @@ to `scripts/fomo-scout-cycle.sh`'s automated pipeline — it runs unattended
 on a schedule with nobody there to answer a prompt; its cost control is the 
 FOMO PRE-FILTER above, not this checkpoint.
 
-Once ledger dedup (LEDGER CHECK) and the FOLLOWER THRESHOLD PRE-FILTER 
-above have run — both cheap, no GitHub/contract/fomo-cross-check/subagent 
-work yet — **stop and present the surviving candidate list, then wait for 
-the user to pick which ones get full DD.** Do not proceed to HARD EXCLUSION 
-CRITERIA, SCORING CRITERIA, GitHub checks, contract checks, fomo cross-
-checks, or any subagent dispatch until the user responds.
+Delivered per INCREMENTAL REPORTING above, not batched to the end: each 
+candidate gets ledger dedup (LEDGER CHECK) and the FOLLOWER THRESHOLD 
+PRE-FILTER applied the moment it surfaces — both cheap, no GitHub/
+contract/fomo-cross-check/subagent work yet — and joins the running 
+preview table immediately. **No GitHub checks, contract checks, fomo 
+cross-checks, HARD EXCLUSION CRITERIA, SCORING CRITERIA, or subagent 
+dispatch runs on anything until the user explicitly names it** — that 
+part of the gate is unchanged, only the *timing* of when candidates get 
+shown changed (progressive, not one final dump).
 
 Table format, one row per new (non-ledgered, under-threshold) candidate:
 
@@ -290,12 +340,15 @@ exactly the kind of filtering this checkpoint exists to hand back to the
 user rather than pre-judge automatically. The X snapshot reuses whatever 
 the follower-threshold lookup already returned — no new cost added.
 
-Close with a plain question: "Which of these do you want full DD on?" 
-Plain-text reply, not a multi-select tool (a candidate list commonly runs 
-6-10+ long, past what a capped-option picker can hold). Once the user 
-answers, run full DD (HARD EXCLUSION CRITERIA through SCORING CRITERIA, 
-batched subagent dispatch per the existing batching rule) only on the 
-tickers they named.
+A "which of these do you want full DD on?" answer can arrive at any point, 
+mid-sourcing or after the final recap — act on it as soon as it lands 
+rather than waiting for the round to fully finish first. Plain-text reply 
+expected, not a multi-select tool (a candidate list commonly runs 6-10+ 
+long, past what a capped-option picker can hold). Once named, run full DD 
+(HARD EXCLUSION CRITERIA through SCORING CRITERIA, batched subagent 
+dispatch per the existing batching rule) only on those tickers — sourcing 
+for the rest of the round can continue in parallel with that DD if still 
+in progress.
 
 ## EXTERNAL CANDIDATE MODE
 Triggered when the user provides a specific token/CA directly, found 

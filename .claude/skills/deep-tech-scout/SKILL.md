@@ -55,6 +55,16 @@ undiscovered; that's the point, not a disqualifier.
    surfaced above (via CODE-AUDIT), not as an independent discovery 
    source.
 
+**INCREMENTAL REPORTING (added 2026-07-20, same rule as token-scout.md's 
+SOURCING ORDER)**: don't buffer everything until steps 1-4 above are all 
+done. Report each source's finds as they land — after the X-search sweep, 
+after the podcast/channel check, after the hackathon/grant scan — rather 
+than one batch at the end, using the CANDIDATE PREVIEW format below. A 
+"DD $X" pick can arrive mid-sourcing; act on it rather than waiting for 
+every source to finish. Once all sources are done, close with one 
+consolidated recap table. Same dedup rule as token-scout.md: a candidate 
+resurfacing from a later source gets an update note, not a duplicate row.
+
 ## KNOWN LIMITATION
 This sourcing approach will miss genuinely excellent technical projects 
 that have no X presence at all. If DEEP-TECH-SCOUT results feel thin over 
@@ -130,16 +140,17 @@ failure (see below), not this filter.
 ## CANDIDATE PREVIEW — STOP BEFORE FULL DD (added 2026-07-20, shared with 
 token-scout.md)
 Same rule as token-scout.md's "CANDIDATE PREVIEW — STOP BEFORE FULL DD" 
-section in full: applies only to this skill's own discovery-mode SOURCING 
-ORDER (X search sweep, podcast/channel checks, hackathon/grant scans) 
-surfacing multiple new candidates — not to a user-supplied single 
-CA/ticker (that's already the user's pick, nothing to filter). Once ledger 
-dedup and the FOLLOWER THRESHOLD PRE-FILTER above have run, stop and 
-present the surviving candidates (ticker, CA or "not found", one-line 
-description of what surfaced it, X snapshot) and wait for the user to pick 
-which get full MANDATORY VERIFICATION + scoring. Do not run GitHub checks, 
-contract checks, fomo cross-checks, PRODUCT-FUNCTIONALITY CHECK, or any 
-subagent dispatch until the user responds.
+section in full, including its incremental-delivery update: applies only 
+to this skill's own discovery-mode SOURCING ORDER (X search sweep, 
+podcast/channel checks, hackathon/grant scans) surfacing multiple new 
+candidates — not to a user-supplied single CA/ticker (that's already the 
+user's pick, nothing to filter). Each candidate gets ledger dedup and the 
+FOLLOWER THRESHOLD PRE-FILTER applied the moment it surfaces and joins the 
+running preview per INCREMENTAL REPORTING above — not batched to a single 
+stop at the end. A pick can land at any point and gets acted on 
+immediately. No GitHub checks, contract checks, fomo cross-checks, 
+PRODUCT-FUNCTIONALITY CHECK, or subagent dispatch runs on anything until 
+the user names it.
 
 ## MANDATORY VERIFICATION — RUN FOR EVERY CANDIDATE, NO EXCEPTIONS
 Before any candidate is scored or presented, check and explicitly report:
