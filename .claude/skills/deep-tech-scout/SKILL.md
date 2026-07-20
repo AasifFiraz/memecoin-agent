@@ -127,6 +127,20 @@ over threshold — don't silently drop it from the output. If the follower
 count itself can't be found, that's a normal MANDATORY VERIFICATION 
 failure (see below), not this filter.
 
+## CANDIDATE PREVIEW — STOP BEFORE FULL DD (added 2026-07-20, shared with 
+token-scout.md)
+Same rule as token-scout.md's "CANDIDATE PREVIEW — STOP BEFORE FULL DD" 
+section in full: applies only to this skill's own discovery-mode SOURCING 
+ORDER (X search sweep, podcast/channel checks, hackathon/grant scans) 
+surfacing multiple new candidates — not to a user-supplied single 
+CA/ticker (that's already the user's pick, nothing to filter). Once ledger 
+dedup and the FOLLOWER THRESHOLD PRE-FILTER above have run, stop and 
+present the surviving candidates (ticker, CA or "not found", one-line 
+description of what surfaced it, X snapshot) and wait for the user to pick 
+which get full MANDATORY VERIFICATION + scoring. Do not run GitHub checks, 
+contract checks, fomo cross-checks, PRODUCT-FUNCTIONALITY CHECK, or any 
+subagent dispatch until the user responds.
+
 ## MANDATORY VERIFICATION — RUN FOR EVERY CANDIDATE, NO EXCEPTIONS
 Before any candidate is scored or presented, check and explicitly report:
 - Last GitHub commit date (or last release/PR if commits aren't visible)

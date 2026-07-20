@@ -159,32 +159,49 @@ section; reactivation steps in `scripts/README.md`. Flow per cycle:
 traders you follow (threshold untested against real volume — observed 
 trade frequency is very high, so the default may need to be raised).
 
-## FOMO PRE-FILTER (before running full DD — saves cost on obvious noise)
-For each token surfaced via fomo alerts, do a cheap classification pass 
-BEFORE running the full exclusion/scoring pipeline:
+## FOMO PRE-FILTER (loosened 2026-07-20 — see reasoning below)
+For each token surfaced via fomo alerts, do a cheap classification pass. 
+What this pass gates now depends on which surface is running it:
 
-MEME MARKERS (any of these → likely meme, deprioritize, do not run full 
-DD unless a specific reason overrides):
+- **Manual/interactive runs (token-scout, deep-tech-scout invoked in a 
+  session):** the CANDIDATE PREVIEW checkpoint above already stops before 
+  any expensive work happens. That means this pre-filter's job here is 
+  NOT "decide what the user gets to see" anymore — it's just a cheap sort 
+  for the preview table. A candidate hitting MEME MARKERS below still 
+  belongs in the CANDIDATE PREVIEW list (with the marker noted as context, 
+  e.g. "pure PnL talk, no stated product"), not silently dropped before 
+  the user ever sees it. Only skip listing something if it has genuinely 
+  zero signal to show at all (no ticker, no CA, no text — pure noise, 
+  nothing to even put in a row).
+- **The automated `fomo-scout-cycle.sh` pipeline (no human checkpoint 
+  possible, runs unattended every 15min):** this is the one place a wrong 
+  "no" verdict here means a candidate is silently lost for good, with 
+  nobody to catch it. Bias the classification toward "yes" (utility 
+  signal) on genuinely ambiguous/borderline cases — a false positive here 
+  costs one extra Sonnet full-DD call (which itself still has hard-
+  exclusion criteria and scoring to catch it if it's actually weak); a 
+  false negative here means a real candidate never gets found at all. 
+  Reserve "no" for cases that clearly and only match MEME MARKERS with 
+  nothing pulling the other way, not for "unclear, could go either way."
+
+MEME MARKERS (context, not an automatic drop — see above for what each 
+surface does with this):
 - No stated product/utility in name, ticker, or on-chain description
 - Name/theme is a joke, animal, personality-cult, or pure narrative play 
   (e.g. named after a trader/influencer, "the black bull" style branding) 
 - Token page or thesis posts talk purely in PnL/price terms, no mention 
   of a product, technology, or problem being solved
 
-UTILITY SIGNAL (proceed to full DD):
+UTILITY SIGNAL (clears cleanly either way):
 - Description references a specific product, protocol, SDK, or technical 
   function
 - Team/project has any presence outside fomo (X account, GitHub, website 
   describing an actual build)
 
-<!-- IMPROVEMENT: "8-criterion" was a stale pre-recalibration count; actual
-pipeline is 6 hard exclusions + 7 scoring criteria (user-confirmed) -->
 If genuinely ambiguous, run a minimal check (does it have an X account 
 with anything beyond price talk?) before deciding — don't guess from the 
-name alone, but don't run the full 6-exclusion + 7-scoring pipeline on 
-something that's obviously a meme either.
+name alone.
 
-Only tokens passing this pre-filter proceed to:
 `opencli fomo thesis <tokenAddress>` — pull stated theses, cite as trader 
 claims not fact — then the standard exclusion/scoring criteria, same as 
 any other source.
@@ -243,6 +260,42 @@ require the DD that was deliberately skipped.
 If the follower count itself is unverifiable (account not found, private, 
 etc.), that's a different situation — proceed to the normal HARD EXCLUSION 
 CRITERIA below, where Criterion 6 already handles an unfindable X presence.
+
+## CANDIDATE PREVIEW — STOP BEFORE FULL DD (added 2026-07-20)
+**Applies only to discovery-mode sourcing** (SOURCING ORDER's Lists/fomo-
+alerts/generic-search sweep surfacing multiple new candidates). Does NOT 
+apply to EXTERNAL CANDIDATE MODE below — the user already picked that 
+candidate by naming it directly, there's nothing to filter. Does NOT apply 
+to `scripts/fomo-scout-cycle.sh`'s automated pipeline — it runs unattended 
+on a schedule with nobody there to answer a prompt; its cost control is the 
+FOMO PRE-FILTER above, not this checkpoint.
+
+Once ledger dedup (LEDGER CHECK) and the FOLLOWER THRESHOLD PRE-FILTER 
+above have run — both cheap, no GitHub/contract/fomo-cross-check/subagent 
+work yet — **stop and present the surviving candidate list, then wait for 
+the user to pick which ones get full DD.** Do not proceed to HARD EXCLUSION 
+CRITERIA, SCORING CRITERIA, GitHub checks, contract checks, fomo cross-
+checks, or any subagent dispatch until the user responds.
+
+Table format, one row per new (non-ledgered, under-threshold) candidate:
+
+| Ticker | CA (or "not found") | What surfaced it | X snapshot |
+|---|---|---|---|
+| $EXAMPLE | 0x... / "not found" | one line — the claim/mechanism from the source tweet, attributed | followers/verified/created-date, or "not found" |
+
+If a candidate has nothing findable beyond the ticker itself, still include 
+it (per user instruction: "if you dont have any information sharing only 
+the token is enough") — don't silently drop it for being thin, that's 
+exactly the kind of filtering this checkpoint exists to hand back to the 
+user rather than pre-judge automatically. The X snapshot reuses whatever 
+the follower-threshold lookup already returned — no new cost added.
+
+Close with a plain question: "Which of these do you want full DD on?" 
+Plain-text reply, not a multi-select tool (a candidate list commonly runs 
+6-10+ long, past what a capped-option picker can hold). Once the user 
+answers, run full DD (HARD EXCLUSION CRITERIA through SCORING CRITERIA, 
+batched subagent dispatch per the existing batching rule) only on the 
+tickers they named.
 
 ## EXTERNAL CANDIDATE MODE
 Triggered when the user provides a specific token/CA directly, found 

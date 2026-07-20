@@ -28,7 +28,8 @@
 # signal) surface just like PASS, clearly labeled as needing the user's own
 # DD rather than presented as a clean pass.
 #
-# Intended to run every 20min via launchd (see scripts/fomo-scout-cycle.plist).
+# Intended to run every 15min via launchd (see scripts/fomo-scout-cycle.plist,
+# StartInterval=900 — this comment previously said 20min, stale, fixed 2026-07-20).
 # Safe to run manually/repeatedly — all state is dedup-driven off the ledger.
 #
 # Stdin-truncation bug (fixed 2026-07-12): both `claude -p` calls below run
@@ -366,6 +367,8 @@ If the text above has NO link and reads as pure hype/PnL talk with no product de
 Thesis text: \"${comment}\"
 
 If this text includes a link to a tweet and the caption alone is too thin to judge, run \`twitter tweet URL_OR_ID\` via Bash (agent-reach's twitter-cli backend, reads a single tweet including replies — see /Users/aasifnawaz/.claude/skills/agent-reach/references/social.md) to read the linked content before deciding. Do not judge on a thin caption alone if a link is present and unread — and do not attempt any other tool (e.g. a generic web fetch) for this, only the exact command above.${account_fallback}
+
+Loosened 2026-07-20: this pipeline runs unattended with no human checkpoint before this decision — a wrong 'no' here loses the candidate for good, while a wrong 'yes' only costs one extra full-DD call downstream (which still has its own hard-exclusion criteria and scoring to catch a genuinely weak candidate). If the text is genuinely ambiguous — some hint of a real product/mechanism mixed with price talk, not purely one or the other — answer 'yes', not 'no'. Reserve 'no' for cases that clearly and only match pure PnL/hype talk with zero product signal anywhere in the text or linked tweet.
 
 End your response with EXACTLY one line: 'UTILITY_SIGNAL: yes' or 'UTILITY_SIGNAL: no'"
 
