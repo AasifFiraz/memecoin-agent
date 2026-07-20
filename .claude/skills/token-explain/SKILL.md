@@ -17,12 +17,7 @@ Given a short list of tokens the user has already picked out (not a discovery
 scan), produce a narrative explainer of what each one actually does, how
 strong the evidence is, and whether it's worth investing in right now — then
 compare them side by side. This is the "walk me through these" format, distinct
-from token-scout's discovery table (score-against-exclusion-criteria for new
-candidates surfaced from lists/search).
-
-Trigger phrases: "explain these tokens," "what does X do," "is X worth
-investing in," "walk me through Y and Z," or any request to detail/compare
-specific named tokens rather than to go find new ones.
+from token-scout's discovery table.
 
 ## WHEN TO REUSE VS RE-GATHER DATA
 If the tokens were already DD'd earlier in the same conversation (via

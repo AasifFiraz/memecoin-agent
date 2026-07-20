@@ -29,11 +29,9 @@ poll," "turn it back on," "start everything again," or similar unambiguous
 revert request): run `./scripts/fomo-resume-all.sh` — it reloads all three
 launchd jobs in one shot. To pause again later: `./scripts/fomo-pause-all.sh`.
 
-Note: this does NOT restore the 15-min bgloop pidfile-status check that used
-to run via a session-scoped `CronCreate` job (id `e2e37e52`, deleted
-2026-07-18) — that was separate from the launchd jobs above and needs to be
-explicitly re-created with `CronCreate` if the user wants that specific
-recurring check back too.
+Note: resume does NOT restore the 15-min bgloop pidfile-status check
+(session-scoped `CronCreate` job `e2e37e52`, deleted 2026-07-18) — separate
+from the launchd jobs; re-create via `CronCreate` only if the user asks.
 
 ## GLOBAL RULES
 
@@ -106,6 +104,28 @@ profile.js, alerts.js), re-run the same click/selector audit before
 trusting it again — do not assume a repaired adapter retains the same 
 safety properties as the version originally verified. Report any autofix 
 event on this adapter to the user explicitly.
+
+## CANDIDATE-TOKEN PRODUCT-FUNCTIONALITY TESTING (added 2026-07-20)
+token-scout and deep-tech-scout may test whether a scouted candidate's own
+dApp/site/API actually functions, using the chrome-devtools MCP tools
+(read-only navigation, console/network inspection) — this is separate from
+and unrelated to the OpenCLI/fomo.family tooling above, which stays scoped
+to X and fomo.family only. See token-scout/SKILL.md's PRODUCT-FUNCTIONALITY
+CHECK section for the full three-phase method (mandatory reactive+proactive
+checks; PASS-only wallet-connect check; opt-in-only sandbox testing).
+
+HARD RULE, generalized from the fomo.family rule above to every project's
+dApp this checks: never click, tap, or trigger any
+Buy/Sell/Deposit/Withdraw/Swap element, under any circumstance, even
+indirectly through a navigation sequence, on ANY project's site — not just
+fomo.family. No exceptions for a zero-balance/disposable test wallet either
+— an unaudited contract can still request risky approvals. Never sign or
+broadcast a real transaction. Never handle a private key beyond a
+freshly-created, zero-value, single-purpose disposable wallet, and only for
+the opt-in Phase 3 sandbox testing (never as part of a default/automatic
+scan). If a UI change makes click targets ambiguous or unverifiable, STOP
+and report rather than proceeding with a best-guess click path — same
+standard as the fomo adapter rule.
 
 ## TOOL FAILURE PROTOCOL (revised)
 If Agent-Reach's CLI is missing or fails `doctor` checks, the agent MAY 

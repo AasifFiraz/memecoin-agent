@@ -62,17 +62,11 @@ several runs, that's the likely reason — worth reconsidering GitHub/
 hackathon-first sourcing at that point rather than assuming nothing good 
 exists.
 
-**Worked example (2026-07-11, $BioLLM):** a biocomputing/DeSci project 
-(training on real biological neurons via Cortical Labs hardware) was 
-missed by a run using only crypto-native technical vocab ("ZK agent 
-payments," "TEE agent wallet," etc.) — it circulated almost entirely via 
-a small crypto-podcast interview show and a podcast-transcript 
-aggregator, neither of which existing sourcing steps covered. That 
-sourcing gap is why steps 1-2 above were widened. Separately, once found, 
-the candidate still correctly FAILed the mandatory verification step 
-below (GitHub: 10 weeks stale, 2 commits total, single pseudonymous 
-author) — a sourcing fix does not mean every newly-surfaced candidate 
-should pass; the activity bar stays as strict as it already is.
+**Worked example (2026-07-11, $BioLLM):** surfaced only via a small 
+crypto-podcast show and a transcript aggregator — the gap that widened 
+steps 1-2 above. Once found, it still correctly FAILed mandatory 
+verification (10-week-stale GitHub, 2 commits, single pseudonymous 
+author): a sourcing fix never loosens the activity bar.
 
 ## SOURCE: fomo.family (shared with token-scout.md — do not duplicate, do not skip)
 Before scoring any candidate, run the exact fomo sourcing block defined in 
@@ -151,6 +145,16 @@ If you cannot find a last-post or last-commit date at all, that counts as
 FAIL, not "unverified" — an unfindable activity trail is itself the 
 disqualifying signal, not a data gap to note and move past.
 
+**Also run token-scout.md's PRODUCT-FUNCTIONALITY CHECK (3b/3c) for every 
+candidate here too (added 2026-07-20)** — GitHub commit dates and X post 
+dates verify the team is active, not that the product functions. A team 
+can be actively committing and posting while the live product itself is 
+broken (confirmed possible — see the $HOODED case in scouting-history.md). 
+Run both the reactive X-complaint search (3b-i) and the proactive live 
+check via chrome-devtools (3b-ii, Phase 1) for every candidate; run Phase 2 
+(3c) for any candidate that would otherwise pass. Same RUNTIME SAFETY 
+BOUNDARY applies in full — read-only, no state-changing clicks, ever.
+
 ## REUSE — REMAINING CRITERIA
 Apply the full HARD EXCLUSION CRITERIA and remaining SCORING CRITERIA 
 from token-scout.md (liquidity, contract red flags, network, meta-relevant 
@@ -185,7 +189,5 @@ projects mentioned only as evidence/comparison (e.g. "competing project X
 has its own GitHub unlike this one") and list them explicitly in the 
 round's output — even one line ("$Y mentioned as a comparison, not 
 independently DD'd") — rather than leaving them buried inside a different 
-candidate's evidence. This is exactly how $HOODED got missed in this 
-skill's own 2026-07-19 sourcing round: named inside $HUSDP's writeup as a 
-comparison, never pulled out, only caught when the user supplied the CA 
-directly afterward.
+candidate's evidence. ($HOODED was missed exactly this way on 2026-07-19 
+— named inside $HUSDP's writeup, never pulled out.)

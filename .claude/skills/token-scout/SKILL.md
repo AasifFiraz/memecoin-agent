@@ -122,41 +122,33 @@ directly, not assumed):**
   session) — serialize them to avoid rate-limit/bot-detection risk on the 
   underlying site.
 
-**Note on fomo's pagination (resolved 2026-07-12):** a real `lastId` 
-cursor param was confirmed via live network recon, but no programmatic 
-trigger was found (scroll and hover+scroll both failed) — see 
-`~/.opencli/sites/fomo/notes.md` for the full investigation. 
-`alerts.js` was deliberately NOT modified — wiring in a cursor arg with 
-no working trigger would just hang or silently no-op. Depth is achieved 
-instead via `scripts/fomo-alerts-poll.sh` (temporal polling + dedupe, see 
-bullet above), which needs no adapter change and no live-session 
-involvement to run.
-
-**Automated end-to-end pipeline (2026-07-12):** `scripts/fomo-scout-cycle.sh` 
-wraps polling with gated evaluation and delivery, intended to run every 
-20min via `scripts/fomo-scout-cycle.plist` (launchd — **currently PAUSED, 
-unloaded 2026-07-17 at the user's request, temporary** — see 
-`scripts/README.md` for reactivation steps). Flow per cycle:
-1. Poll (as above).
-2. Cheap keyword pre-filter on thesis-type entries only (no LLM cost) — a 
-   bash/jq approximation of the FOMO PRE-FILTER above, cruder than a real 
-   judgment call.
-3. Anything passing, not already in `logs/fomo-candidates.jsonl` (the 
+<!-- COST: pause status was duplicated here and in always-loaded CLAUDE.md 
+(with conflicting dates); CLAUDE.md is the authority — pointer only. 
+Pagination-investigation note deleted: full duplicate of the fomo alerts 
+bullet above, which already points to ~/.opencli/sites/fomo/notes.md. -->
+**Automated end-to-end pipeline:** `scripts/fomo-scout-cycle.sh` wraps 
+polling with gated evaluation and delivery, every 20min via launchd — 
+pause/resume state is governed by CLAUDE.md's FOMO PIPELINE SCHEDULE 
+section; reactivation steps in `scripts/README.md`. Flow per cycle:
+1. Poll (as above), then a cheap bash/jq keyword pre-filter on thesis-type 
+   entries only (no LLM cost — a cruder approximation of the FOMO 
+   PRE-FILTER above).
+2. Anything passing, not already in `logs/fomo-candidates.jsonl` (the 
    dedup ledger — every evaluated candidate lands here, PASS or FAIL), 
    gets a full `claude -p` sub-invocation running this skill's EXTERNAL 
    CANDIDATE MODE, capped at `MAX_DD_PER_CYCLE` (default 5) per cycle as a 
    burst safety valve — not a scheduling delay; anything clearing the 
    cheap filter is evaluated the same cycle it's found, not deferred.
-4. On FAIL, the sub-invocation classifies severity — **hard** (confirmed 
+3. On FAIL, the sub-invocation classifies severity — **hard** (confirmed 
    scam/copycat/meme-only) stays suppressed (ledger only), **soft** 
    (unverifiable/inconclusive but real product signal — e.g. anon team 
    with real substance, unconfirmable contract, too-new account) surfaces 
-   the same as PASS. This is a direct standing correction (see 
-   `logs/feedback-log.md`, 2026-07-12): the user has a real track record 
-   of profitable investments in candidates that FAILed exclusion criteria 
-   on exactly this kind of data-gap grounds ($AssetH, $HOODETF) — a hard 
-   exclusion FAIL is not automatically a "don't show the user" signal.
-5. PASS and soft-FAIL candidates both get a full entry appended to 
+   the same as PASS. Standing correction (`logs/feedback-log.md`, 
+   2026-07-12): the user has profitably invested in candidates that FAILed 
+   exclusion criteria on exactly this kind of data-gap grounds ($AssetH, 
+   $HOODETF) — a hard exclusion FAIL is not automatically a "don't show 
+   the user" signal.
+4. PASS and soft-FAIL candidates both get a full entry appended to 
    `logs/scouting-history.md` (same format as manual entries) and a 
    Telegram alert via `scripts/telegram-notify.sh` — soft-FAILs are 
    clearly labeled as failed-but-needs-your-own-DD, never presented as a 
@@ -164,9 +156,8 @@ unloaded 2026-07-17 at the user's request, temporary** — see
 
 ## SOURCE: fomo.family (via fomo adapter, read-only, live-session)
 `opencli fomo alerts --min-size 100` — pull recent buy activity from 
-traders you follow (test this threshold against real volume before 
-trusting it as default — the screenshot shows very high trade frequency, 
-default may need to be higher).
+traders you follow (threshold untested against real volume — observed 
+trade frequency is very high, so the default may need to be raised).
 
 ## FOMO PRE-FILTER (before running full DD — saves cost on obvious noise)
 For each token surfaced via fomo alerts, do a cheap classification pass 
@@ -186,10 +177,12 @@ UTILITY SIGNAL (proceed to full DD):
 - Team/project has any presence outside fomo (X account, GitHub, website 
   describing an actual build)
 
+<!-- IMPROVEMENT: "8-criterion" was a stale pre-recalibration count; actual
+pipeline is 6 hard exclusions + 7 scoring criteria (user-confirmed) -->
 If genuinely ambiguous, run a minimal check (does it have an X account 
 with anything beyond price talk?) before deciding — don't guess from the 
-name alone, but don't run the full 8-criterion pipeline on something 
-that's obviously a meme either.
+name alone, but don't run the full 6-exclusion + 7-scoring pipeline on 
+something that's obviously a meme either.
 
 Only tokens passing this pre-filter proceed to:
 `opencli fomo thesis <tokenAddress>` — pull stated theses, cite as trader 
@@ -256,12 +249,8 @@ Triggered when the user provides a specific token/CA directly, found
 outside this system's own sourcing. Skip SOURCING ORDER entirely — go 
 straight through the following, in order, no shortcuts:
 
-**Calibration change log (2026-07-12, see logs/feedback-log.md for full 
-reasoning):** removed CA-Source Authenticity Check from this mode entirely 
-(user judged it unnecessary) and loosened the Activity Gate to X-only 
-(GitHub absence is normal, not a fail condition). The hard-exclusion 
-criteria below were also recalibrated — see that section for the current 
-count and reasoning per criterion.
+Calibration 2026-07-12 (reasoning in logs/feedback-log.md): CA-Source 
+Authenticity Check removed from this mode; Activity Gate is X-only.
 
 ### 1. ACTIVITY GATE (X only)
 Last X post date, checked directly, not "unverified." FAIL immediately if 
@@ -280,6 +269,73 @@ Run the same fomo.family sourcing block used elsewhere in this file —
 `opencli fomo feed`/`thesis` for this specific token, to see if traders 
 you follow have any independent activity or thesis on it.
 
+### 3b. PRODUCT-FUNCTIONALITY CHECK (mandatory, added 2026-07-20)
+GitHub commits existing and a marketing site rendering are NOT evidence the 
+live product actually works for a real user — those are separate layers 
+(code exists / UI renders / authenticated backend actually works) and must 
+be checked separately, every time, not just when the user separately raises 
+it. This check has two parts — reactive (3b-i) and proactive (3b-ii, Phase 
+1) — run both, every candidate, every time. Neither substitutes for the 
+other: reactive catches what someone else already found; proactive catches 
+a brand-new project nobody's tried yet.
+
+**RUNTIME SAFETY BOUNDARY (applies to every part of this check, all 
+phases):** never click, tap, or trigger any Buy/Sell/Deposit/Withdraw/Swap 
+element on ANY project's dApp, under any circumstance, even indirectly 
+through a navigation sequence — this generalizes CLAUDE.md's existing 
+fomo.family-specific HARD RULE to every live-session product check this 
+skill runs. Read-only interaction only. If a UI change makes click targets 
+ambiguous, stop and report rather than guessing. Never handle a private key, 
+never sign a real transaction, never move real funds, for any phase below.
+
+**3b-i. Reactive — X complaint search.** Search X directly for first-person 
+user complaints about the live product/app/API not working — e.g. 
+`"<project>" doesn't work`, `"<project>" broken`, `"<site/app name>" 
+error`, `"<project>" down`. If found, quote and timestamp them the same way 
+any other evidence is cited, and check whether the project's own account 
+has acknowledged an incident around the same window (a vague "we're aware 
+of some issues" post from the team right after a specific user complaint is 
+corroboration, not coincidence — trace the timeline). Absence of complaints 
+found is not proof the product works — state it as "no complaints found" 
+not "product confirmed functional."
+
+**3b-ii. Proactive — live check, Phase 1 (mandatory, every candidate, near-
+zero cost).** Do not rely only on someone else having tried it first:
+- curl/fetch the project's own public API endpoints (found via JS-bundle 
+  inspection — same technique used to find contract addresses/team info 
+  elsewhere in this skill) for a 200 vs 4xx/5xx/timeout response. No auth, 
+  no wallet, no interaction required.
+- Use the chrome-devtools MCP tools (`navigate_page`, then 
+  `list_console_messages` + `list_network_requests`) to actually load the 
+  site and capture real console errors and failed network requests on 
+  page load. This is meaningfully different from WebFetch — WebFetch 
+  converts static HTML to text via a small model and never executes JS or 
+  fires real network calls, so it cannot catch a broken authenticated 
+  backend or a JS runtime error; chrome-devtools can, because it's a real 
+  browser session.
+- Report findings the same way as any other evidence: what loaded, what 
+  errored, what's unconfirmed. A clean page load with no console/network 
+  errors is real (if limited) positive evidence — say so — not just an 
+  absence-of-bad-news non-finding.
+
+### 3c. PRODUCT-FUNCTIONALITY CHECK — Phase 2 (PASS candidates only, before 
+finalizing verdict)
+Only run this for a candidate that has cleared every HARD EXCLUSION 
+CRITERION and would otherwise be scored PASS — don't spend this on 
+candidates that will FAIL on other grounds regardless. Using the same 
+chrome-devtools session as 3b-ii:
+- Click through to "Connect Wallet" / equivalent entry points to confirm 
+  the flow actually reaches a real wallet-connect modal or prompt — stop 
+  there. Do not complete a connection, do not sign anything.
+- Hit any documented public read-only endpoint (stats/health/status route) 
+  if the project's docs/site mention one.
+- If this surfaces a functional gap (dead button, endpoint that never 
+  resolves, connect flow that errors out), treat it with the same weight 
+  as the 3b-ii findings — it can move a PASS to FAIL even after every other 
+  criterion cleared, since a product that doesn't functionally work is a 
+  real-world blocker regardless of how clean the contract/team/code checks 
+  came back.
+
 ### 4. SCORING CRITERIA
 Apply all 7. If no meta context is known/relevant, ask the user which 
 meta (if any) they believe this ties to, or score Meta Relevance as N/A 
@@ -288,17 +344,16 @@ rather than guessing.
 ### 5. FOLLOW-ON, if candidate passes
 - If a GitHub repo exists → run CODE-AUDIT
 - Liquidity/price verification remains the user's manual step, unchanged
+- See OPT-IN DEEPER VERIFICATION below for Phase 3 sandbox testing — never 
+  run automatically, only on explicit user request per candidate
 
 ## HARD EXCLUSION CRITERIA (reject before scoring — do not soften these)
 Check each candidate against every item below. Any single FAIL disqualifies 
 the candidate regardless of how strong other criteria look.
 
-**Calibration change log (2026-07-12, see logs/feedback-log.md):** removed 
-the original Liquidity criterion — the user checks this manually after 
-candidates are sent, no need to gate on it here. Market cap/stage is now 
-passive-only (never an active price/MC query, per this skill's own OUT OF 
-SCOPE rule — the two were previously inconsistent with each other). 
-Dev/team activity no longer requires GitHub specifically.
+Calibration 2026-07-12 (reasoning in logs/feedback-log.md): Liquidity is 
+deliberately NOT an exclusion criterion — the user checks it manually 
+after candidates are sent. Do not re-add it.
 
 1. **Market cap / attention stage (passive-only)**: judge only from a MC 
    figure already passively present in data you're already using (e.g. a 
@@ -376,6 +431,38 @@ If outside SOL/BNB/BASE, include only with a specific stated reason the
 thesis overrides network preference. If you can't articulate this concretely, 
 exclude it.
 
+## OPT-IN DEEPER VERIFICATION — Phase 3 sandbox testing (added 2026-07-20, 
+never default)
+Phase 1 (3b-ii) and Phase 2 (3c) above are read-only and run with zero funds 
+at risk — they stay mandatory. This section goes one step further: testing 
+past the wallet-connect modal into pre-signature UI state (fee estimates, 
+form validation, whether an action even becomes available) using a 
+disposable, zero-balance test wallet on the target chain.
+
+**Gating — same standard as OpenCLI's browser primitives in CLAUDE.md:** 
+manual invoke only, one explicit user request per candidate, never folded 
+into an automatic scan/pipeline. Do not run this as part of a routine 
+Tier1/Tier2 meta-sweep across several candidates — reserve it for a single 
+high-conviction candidate the user specifically wants maximum confidence on 
+before acting.
+
+**Hard limits, no exceptions:**
+- Wallet must be freshly created and hold zero real value, on this chain or 
+  any other, for the entire session — never reuse a wallet with real funds 
+  or prior transaction history.
+- Never proceed to an actual signed/broadcast transaction. Stop at the 
+  point where a signature would be required, report what the pre-signature 
+  UI state showed (fee estimate rendered? validation passed? action 
+  enabled?), and go no further.
+- Same RUNTIME SAFETY BOUNDARY from 3b applies in full: no 
+  Buy/Sell/Deposit/Withdraw/Swap click, no exceptions, even on a zero-value 
+  wallet — an unaudited contract can still request risky approvals, and the 
+  goal here is verifying the flow reaches a real signature prompt, not 
+  simulating a real user's financial action.
+- If reaching this state requires bypassing or working around a check that 
+  looks deliberately placed (captcha, rate-limit, geofence), stop and 
+  report rather than finding a way through it.
+
 ## OUTPUT FORMAT
 Table with columns: Token | Network | Meta Fit | Team Activity (code) | 
 Social Presence (X) | Product Substance | Stage | Leader Affiliation | Overall Score | 
@@ -415,9 +502,8 @@ these must be pulled out and listed explicitly in the round's output, even
 briefly (ticker/name + one line + "not independently DD'd, flag for 
 follow-up if you want it chased"), not left buried inside a different 
 candidate's evidence where the user will never see it as its own lead. 
-This gap is exactly how $HOODED got missed in a 2026-07-19 deep-tech-scout 
-round — named as a comparison inside $HUSDP's writeup, never pulled out, 
-only caught when the user supplied the CA directly and asked why.
+($HOODED was missed exactly this way on 2026-07-19 — named inside 
+$HUSDP's writeup, never pulled out.)
 
 ## IF DATA IS UNAVAILABLE
 If Agent-Reach can't confirm liquidity, contract status, team activity, or 

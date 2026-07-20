@@ -12,11 +12,11 @@ model: sonnet
 Read /profile/voice-profile.md before drafting. If thin/missing, stop and 
 flag rather than drafting generically.
 
-## HUMANIZE BEFORE FINAL OUTPUT (mandatory, 2026-07-15 correction)
+## HUMANIZE BEFORE FINAL OUTPUT (mandatory)
 First-pass drafts read as AI-generated (hedging, disclosure framing, 
 corporate cadence) even when following voice-profile.md. Run every draft 
-through the humanizer skill before presenting it as final — not as an 
-optional polish step. For fomo.family drafts specifically, feed humanizer 
+through the humanizer skill before presenting it as final. For 
+fomo.family drafts specifically, feed humanizer 
 real fomo.family thesis examples (pull via `opencli fomo thesis 
 <tokenAddress>` on a comparable already-hyped token, e.g. whatever's 
 active in the current meta) as the voice calibration sample — fomo's 
@@ -72,9 +72,7 @@ when it adds real verification value — not decoratively.
 2. Every claim traces to actual evidence gathered — cite it
 3. No cons/risk caveats and no "researching/not sizing in yet/watching" 
    disclosure framing in the thesis body itself — state the thesis with 
-   conviction. (Reverses the prior rule 3, which required disclosure 
-   framing — user explicitly corrected this 2026-07-15: theses should 
-   read structured and informative, not hedged.) Contract/verification 
+   conviction, structured and informative, not hedged. Contract/verification 
    gaps the user still needs to check personally (e.g. unverified mint 
    authority) belong in the DD writeup delivered alongside the draft, 
    not inside the draft text meant for posting.

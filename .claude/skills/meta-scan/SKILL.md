@@ -19,11 +19,6 @@ in the utility-token space, so TOKEN-SCOUT has a target to scout against.
 - User's X lists + own timeline: recurring narrative/keyword patterns over
   the past 48-72h (adjust window if user specifies otherwise) — see
   SOURCING ORDER below for how to pull this
-  NOTE: List pulls must go through OpenCLI, not agent-reach — agent-reach's
-  twitter-cli backend cannot access list contents at all. If OpenCLI cannot
-  retrieve list contents either, report this limitation explicitly to the
-  user rather than silently proceeding without list data or silently
-  switching tools.
 - Trending tech announcements: major protocol launches, partnerships,
   funding rounds, notable product releases from recognized projects
 - Price/volume signals on "bellwether" tokens — an established, well-known
@@ -37,8 +32,11 @@ in the utility-token space, so TOKEN-SCOUT has a target to scout against.
    default Tier 1 only), and reasoning as token-scout.md's SOURCING ORDER.
    Use OpenCLI (`opencli twitter lists`, then `opencli twitter
    list-tweets <listId>`), not agent-reach — agent-reach's twitter-cli
-   backend cannot access list contents at all. Trending narratives surface
-   in curated lists before they're visible in a noisy general timeline.
+   backend cannot access list contents at all. If OpenCLI cannot retrieve
+   list contents either, report the limitation explicitly rather than
+   silently proceeding without list data or switching tools. Trending
+   narratives surface in curated lists before they're visible in a noisy
+   general timeline.
 2. Own timeline as secondary signal only.
 3. Generic search/GitHub trending/web as confirmation, not primary source —
    but still run it every time, not only when Lists look thin. A meta or a
@@ -66,7 +64,7 @@ in the utility-token space, so TOKEN-SCOUT has a target to scout against.
    evidence (not a vague "there's buzz around X").
 4. Distinguish genuinely new catalysts from recycled narratives resurfacing
    without new developments — flag recycled ones as lower priority
-   explicitly, don't present them at the same con fidence level as fresh ones.
+   explicitly, don't present them at the same confidence level as fresh ones.
 
 ## OUTPUT FORMAT
 
