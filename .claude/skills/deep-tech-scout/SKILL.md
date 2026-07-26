@@ -95,10 +95,18 @@ is the only source with real depth here too; GitHub verification (step 5)
 is unaffected since it's a point-in-time check, not a history pull.
 
 ## OUT OF SCOPE — DEFERRED TO USER (inherited from token-scout.md)
-Same rule applies here in full: no active price/liquidity/MC queries or 
-estimates, passive attributed mentions only. See token-scout.md for the 
-complete wording — do not treat DexScreener/CoinGecko discovery browsing 
-(step 5 above) as license to also pull price data for scoring.
+Same rule applies here in full for discovery-mode sourcing (steps 1-4 
+above): no active price/liquidity/MC queries or estimates, passive 
+attributed mentions only. See token-scout.md for the complete wording — 
+do not treat DexScreener/CoinGecko discovery browsing (step 5 above) as 
+license to also pull price data for scoring.
+
+**Exception for a user-supplied single candidate (added 2026-07-26, 
+mirrors token-scout.md's EXTERNAL CANDIDATE MODE step 3d):** once the user 
+names a specific token/CA directly, this discovery-mode ban no longer 
+applies — run the same active DEX data check as token-scout.md's step 3d 
+(price, liquidity, 24h volume, MC/FDV, pair age via DexScreener/
+GeckoTerminal) as part of MANDATORY VERIFICATION below.
 
 ## PRIMARY CRITERION — LEADER AFFILIATION & ANALOGOUS LEGITIMACY
 This is the anchor judgment, not a bonus score. For each candidate:
@@ -178,7 +186,31 @@ broken (confirmed possible — see the $HOODED case in scouting-history.md).
 Run both the reactive X-complaint search (3b-i) and the proactive live 
 check via chrome-devtools (3b-ii, Phase 1) for every candidate; run Phase 2 
 (3c) for any candidate that would otherwise pass. Same RUNTIME SAFETY 
-BOUNDARY applies in full — read-only, no state-changing clicks, ever.
+BOUNDARY applies in full — read-only, no state-changing clicks, ever. 
+3b-ii now also includes the chain-ID cross-check and audit/security-page 
+read added to token-scout.md 2026-07-26 — those apply here automatically 
+since this section is shared, not duplicated.
+
+**GitHub commit authorship + claim verification (added 2026-07-26, mirrors 
+token-scout.md's SOURCING ORDER step 2)** — this skill leans on GitHub more 
+than most (CODE-AUDIT is a primary verification tool here), so both apply 
+directly: note WHO authored commits, not just recency — a repo whose 
+commits are attributed to an AI coding agent rather than a named human is 
+a distinct signal (fast, AI-scaffolded, likely single-operator), worth 
+stating explicitly. And if an X/podcast source makes a specific checkable 
+claim about a project's GitHub (contributor count, stars, commit volume), 
+verify it against the actual repo/org data before repeating it — don't 
+take a specific number at face value just because it sounds corroborating.
+
+**Parallel DD for a user-supplied single candidate (added 2026-07-26, 
+mirrors token-scout.md's EXTERNAL CANDIDATE MODE PARALLEL DD)** — once 
+past the cheap sequential checks (ledger, follower threshold, GitHub/X 
+activity dates), default to splitting the remaining verification into 
+concurrent background agents: contract/security check, independent-
+discussion + backer search, and the DEX-data + fomo cross-check (see OUT 
+OF SCOPE exception above). Run the PRODUCT-FUNCTIONALITY CHECK yourself in 
+the main thread (stateful browser session) in parallel with those. This is 
+the default for a user-supplied candidate here too, not on-request only.
 
 ## REUSE — REMAINING CRITERIA
 Apply the full HARD EXCLUSION CRITERIA and remaining SCORING CRITERIA 
@@ -206,6 +238,12 @@ evidence found (GitHub/commit specifics, contract check results, backer
 corroboration), and the specific gap/risk behind the verdict. Applies even 
 under caveman/terse-output modes — those compress phrasing, not 
 substance.
+
+**Mandatory: closing bottom-line sentence for a user-supplied single 
+candidate (added 2026-07-26)** — same rule as token-scout.md's OUTPUT 
+FORMAT: end the writeup with one direct verdict sentence answering "is 
+this worth it right now," confidence-labeled, evidence-backed, not left 
+for the reader to infer from the table + prose alone.
 
 **Mandatory: surface named comparisons as follow-up candidates** — same 
 standing correction as token-scout.md (2026-07-19). When synthesizing DD 

@@ -83,6 +83,23 @@ Run in this order, every time:
    engagement; check contract/holder data via the relevant chain's block 
    explorer. Batch verification into as few subagent calls as possible — 
    never spawn one subagent per candidate; batch 3-5 candidates per call.
+
+   **Commit authorship (added 2026-07-26):** when checking GitHub, note WHO 
+   authored the commits, not just recency/count. A repo whose commits are 
+   attributed to an AI coding agent (e.g. "Replit Agent", "Copilot 
+   Workspace") rather than a named human is a distinct, real signal — fast, 
+   AI-scaffolded, likely single-operator — worth stating explicitly, 
+   separate from "no GitHub" or "stale GitHub" (confirmed on USDAX's 
+   `interface` repo: 69 of 69 commits authored by "Replit Agent" in a 
+   13-hour window).
+
+   **Verify specific X-claimed GitHub stats (added 2026-07-26):** if an X 
+   post makes a checkable claim about a project's GitHub (contributor 
+   count, stars, commit volume — e.g. "GitHub has 3 contributors, 2 with 
+   1k+ contributions"), check it against the actual repo/org data before 
+   repeating it. Don't take specific numeric claims at face value just 
+   because they sound corroborating — one such claim about USDAX didn't 
+   match the real contributor count (claimed 3, actual 1).
 3. **Bounded generic-search sweep — mandatory, not ad hoc.** Run a fixed, 
    small set of agent-reach searches every time, regardless of what step 1 
    found: `"$TICKER" ` for any ticker step 1 surfaced, plus `"<meta name> 
@@ -120,6 +137,19 @@ single clean reference, not just a scroll of fragments to reconstruct.
 State explicitly which list tier(s) were used, which lists were checked 
 vs. skipped (and why), and confirm the search sweep ran, so the user can 
 see coverage.
+
+**PARALLEL SYNTHESIS (added 2026-07-26).** The list pulls themselves stay 
+serial (rate-limit/bot-detection rule above, unchanged) — but once a batch 
+of raw pulls is on disk, extracting/deduping candidates from them is pure 
+text analysis with no live-session risk, and doesn't need to happen 
+serially in the main thread. Default to splitting that extraction work 
+across parallel background agents (batch 3-4 pulled lists per agent) 
+rather than working through them one at a time yourself. This is the 
+standard speedup technique for a multi-list round, not something to wait 
+for the user to request — confirmed effective on the 2026-07-26 
+Robinhood-meta round (11 lists split 4/4/3 across 3 agents). Don't bother 
+parallelizing a small round (a couple of lists) — the dispatch overhead 
+isn't worth it below roughly 6 lists.
 
 ## DEEP-HISTORY MODE (opt-in only — never default)
 Default SOURCING ORDER above pulls only what each source natively returns 
@@ -358,6 +388,26 @@ straight through the following, in order, no shortcuts:
 Calibration 2026-07-12 (reasoning in logs/feedback-log.md): CA-Source 
 Authenticity Check removed from this mode; Activity Gate is X-only.
 
+**PARALLEL DD (added 2026-07-26, default, not on-request).** Steps 1-3 
+(Activity Gate, Hard Exclusion, Fomo Cross-Check) are cheap/sequential and 
+stay in the main thread. Once past those, default to splitting the 
+remaining research into concurrent background agents rather than working 
+through them serially:
+- **Agent A — contract/security check**: block explorer read (mint/owner/
+  blacklist/pause, holder concentration, honeypot indicators).
+- **Agent B — team/X-activity/GitHub check**: X account history, doxx/
+  backer search, GitHub repo + commit-authorship check, independent X 
+  discussion search.
+- **Agent C — DEX data + fomo cross-check**: see step 3d below, plus 
+  `opencli fomo thesis`/`alerts` for this token.
+
+Run the PRODUCT-FUNCTIONALITY CHECK (3b/3c) yourself in the main thread in 
+parallel with those three — it's a stateful chrome-devtools browser 
+session, keep it single-session. Synthesize all four streams together 
+into one verdict once they land. This is the default procedure for every 
+external-candidate DD now, not something to invoke only when asked to 
+speed things up.
+
 ### 1. ACTIVITY GATE (X only)
 Last X post date, checked directly, not "unverified." FAIL immediately if 
 it exceeds the inactivity window in exclusion-thresholds.md (3 days), 
@@ -423,6 +473,24 @@ zero cost).** Do not rely only on someone else having tried it first:
   errored, what's unconfirmed. A clean page load with no console/network 
   errors is real (if limited) positive evidence — say so — not just an 
   absence-of-bad-news non-finding.
+- **Chain-ID cross-check (added 2026-07-26).** If the live site/app exposes 
+  its own chain-config data (a `/config`-style endpoint, wallet-connect 
+  network metadata, whatever the network tab already surfaced above), 
+  compare the chainId it reports against the network the candidate is 
+  supposed to be on. Mainnet/testnet confusion is a real, recurring trap — 
+  Robinhood Chain specifically has both a mainnet (4663) and a similarly-
+  branded testnet (46630) — and a token's own live API can report one while 
+  its contract lives on the other (confirmed on $APX: token verified on 
+  mainnet Blockscout, but the site's `/api/config` endpoint reported 
+  chainId 46630/testnet). Flag any mismatch explicitly, don't average it 
+  away into a vague "seems fine."
+- **Audit/security-disclosure page (added 2026-07-26).** If the project's 
+  site links a security or audit-status page, open and read it — report 
+  what it actually says (external audit done/pending/none, which contracts 
+  are in scope, any self-disclosed limitations) rather than just noting 
+  the link exists. An honest "no external audit yet, here's our plan" 
+  disclosure is itself a trust signal worth citing, same as a real one 
+  would be.
 
 ### 3c. PRODUCT-FUNCTIONALITY CHECK — Phase 2 (PASS candidates only, before 
 finalizing verdict)
@@ -441,6 +509,20 @@ chrome-devtools session as 3b-ii:
   criterion cleared, since a product that doesn't functionally work is a 
   real-world blocker regardless of how clean the contract/team/code checks 
   came back.
+
+### 3d. DEX DATA CHECK (mandatory for EXTERNAL CANDIDATE MODE, added 
+2026-07-26 — overrides OUT OF SCOPE's default ban for this mode only)
+Unlike discovery-mode/CANDIDATE PREVIEW (where active DEX querying stays 
+banned — see OUT OF SCOPE below, that ban is about not burning calls on 
+dozens of unfiltered preview candidates), a named external candidate 
+already cleared the user's own filter by being asked about directly. 
+Actively query DexScreener (`https://api.dexscreener.com/latest/dex/
+tokens/<CA>`) and, if empty, GeckoTerminal, for: current price, liquidity 
+(USD), 24h volume, market cap/FDV, pair address(es) and which DEX, and 
+pair-creation timestamp (gives token age). Report exact returned figures 
+only — "no dex data found" is a valid, explicit answer; never estimate or 
+guess a figure. This data also feeds HARD EXCLUSION CRITERIA's Criterion 1 
+directly for this mode (no longer passive-only here — see that criterion).
 
 ### 4. SCORING CRITERIA
 Apply all 7. If no meta context is known/relevant, ask the user which 
@@ -461,15 +543,17 @@ Calibration 2026-07-12 (reasoning in logs/feedback-log.md): Liquidity is
 deliberately NOT an exclusion criterion — the user checks it manually 
 after candidates are sent. Do not re-add it.
 
-1. **Market cap / attention stage (passive-only)**: judge only from a MC 
-   figure already passively present in data you're already using (e.g. a 
+1. **Market cap / attention stage**: in discovery mode, judge only from a 
+   MC figure already passively present in data you're already using (e.g. a 
    fomo alert's own usdAmount/MC field, a trader's tweet stating a figure) 
    — never actively query DexScreener/CoinGecko or any price API for this, 
-   per OUT OF SCOPE below. If no such figure is available, this criterion 
-   is N/A — do not FAIL for lack of data, and do not guess or estimate a 
-   figure to fill the gap. FAIL only if a passively-observed figure 
-   clearly places the token at or near the "established" threshold for its 
-   network.
+   per OUT OF SCOPE below. In EXTERNAL CANDIDATE MODE, use the actively-
+   fetched figures from step 3d instead (added 2026-07-26) — that mode's 
+   DEX check is mandatory, not passive-only. Either way: if no figure is 
+   available, this criterion is N/A — do not FAIL for lack of data, and do 
+   not guess or estimate a figure to fill the gap. FAIL only if the 
+   available figure clearly places the token at or near the "established" 
+   threshold for its network.
 2. **Dev/team activity**: FAIL only if there is genuinely no activity 
    signal at all — no commits, no releases, AND no public team 
    communication/announcements — within the inactivity window in 
@@ -599,6 +683,14 @@ those compress phrasing and filler, not the substantive content the user
 needs to actually evaluate a candidate. A numbered list or bare table row 
 is not sufficient on its own.
 
+**Mandatory: closing bottom-line sentence for EXTERNAL CANDIDATE MODE 
+(added 2026-07-26).** End every external-candidate writeup with one direct 
+verdict sentence answering the practical question the user actually 
+asked ("is this worth it right now") — confidence-labeled, evidence-backed, 
+no more hedging than the evidence itself supports. Don't stop at the 
+scored table + prose and leave the reader to infer the bottom line 
+themselves.
+
 **Mandatory: surface named comparisons as follow-up candidates (standing 
 correction, 2026-07-19).** When synthesizing DD subagent output, scan every 
 candidate's writeup and `keyEvidence` for OTHER specific, named projects 
@@ -617,9 +709,15 @@ social presence for a candidate, say so explicitly ("liquidity not verified",
 "X account not found") rather than guessing or omitting the gap silently.
 
 ## OUT OF SCOPE — DEFERRED TO USER
-Do NOT actively query DexScreener, CoinGecko, or any price/chart API. Do NOT 
-estimate, extrapolate, or infer a current market cap, liquidity, or price 
-figure under any circumstance.
+**Discovery mode only** (Lists/fomo-alerts/generic-search sweep, CANDIDATE 
+PREVIEW): do NOT actively query DexScreener, CoinGecko, or any price/chart 
+API. Do NOT estimate, extrapolate, or infer a current market cap, 
+liquidity, or price figure under any circumstance. This ban does NOT apply 
+to EXTERNAL CANDIDATE MODE — see step 3d (added 2026-07-26), where an 
+active DEX check is now mandatory once the user has named a specific 
+candidate. The rationale for keeping discovery mode passive-only is cost 
+control across dozens of unfiltered candidates, which doesn't apply once 
+one candidate has been picked.
 
 EXCEPTION — passive mentions are fine and should be captured:
 If a source you're already reading for another reason (a tweet, project 
